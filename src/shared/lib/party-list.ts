@@ -3,7 +3,7 @@ import { PAGE_SIZE } from "@/shared/ui/list-kit";
 
 export type PartyRow = {
   party_id: string; name: string; code: string | null; cuit: string | null; vat_condition: string | null;
-  party_type: string | null; missing: string[]; category: string | null; contacts: number;
+  party_type: string | null; missing: string[]; category: string | null; rubros: string[]; contacts: number;
 };
 
 /** Lista paginada de clientes o proveedores, con codigo, datos faltantes y categoria. */
@@ -35,6 +35,11 @@ export async function listParties(kind: "customer" | "supplier", q: string, page
     ? await supabase.from("party_categories").select("id,name").in("id", catIds)
     : { data: [] as { id: string; name: string }[] };
 
+  const { data: rub } = kind === "supplier"
+    ? await supabase.from("v_supplier_rubros").select("supplier_id,rubros").in("supplier_id", ids)
+    : { data: [] as { supplier_id: string; rubros: string[] }[] };
+  const rMap = new Map((rub ?? []).map((x) => [x.supplier_id as string, (x.rubros as string[]) ?? []]));
+
   const pMap = new Map((parties ?? []).map((p) => [p.id as string, p]));
   const prMap = new Map((profiles ?? []).map((p) => [(p as { party_id: string }).party_id, p as { code: string | null; category_id?: string | null }]));
   const cMap = new Map((cats ?? []).map((c) => [c.id as string, c.name as string]));
@@ -47,7 +52,7 @@ export async function listParties(kind: "customer" | "supplier", q: string, page
       party_id: r.party_id as string, name: r.name as string, code: pr?.code ?? null,
       cuit: (p?.cuit as string | null) ?? null, vat_condition: (p?.vat_condition as string | null) ?? null,
       party_type: (p?.party_type as string | null) ?? null, missing: (r.missing as string[]) ?? [],
-      category: pr?.category_id ? cMap.get(pr.category_id) ?? null : null, contacts: nContacts.get(r.party_id as string) ?? 0,
+      category: pr?.category_id ? cMap.get(pr.category_id) ?? null : null, rubros: rMap.get(r.party_id as string) ?? [], contacts: nContacts.get(r.party_id as string) ?? 0,
     };
   });
   return { error: null, rows, total: count ?? 0 };

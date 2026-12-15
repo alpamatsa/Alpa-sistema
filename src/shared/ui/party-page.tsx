@@ -27,7 +27,7 @@ export async function PartyPage({ kind, searchParams }: { kind: "customer" | "su
         <TableShell>
           <thead><tr className="border-b border-line">
             <th className={th}>Código</th><th className={th}>Nombre</th><th className={th}>CUIT</th><th className={th}>IVA</th>
-            {isSup && <th className={th}>Categoría</th>}<th className={th}>Contactos</th><th className={th}>A confirmar</th>
+            {isSup && <th className={th}>Rubros</th>}<th className={th}>Contactos</th><th className={th}>A confirmar</th>
           </tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={r.party_id} className="border-b border-line last:border-0">
@@ -35,7 +35,7 @@ export async function PartyPage({ kind, searchParams }: { kind: "customer" | "su
               <td className={td}>{r.name}{r.party_type === "company" && <span className="ml-2 text-xs text-muted">empresa</span>}</td>
               <td className={`${td} whitespace-nowrap`}>{fmtCuit(r.cuit)}</td>
               <td className={td}>{r.vat_condition ? IVA[r.vat_condition] ?? r.vat_condition : "—"}</td>
-              {isSup && <td className={td}>{r.category ?? "—"}</td>}
+              {isSup && <td className={td}>{r.rubros.length ? r.rubros.join(", ") : r.category ?? "—"}</td>}
               <td className={td}>{r.contacts}</td>
               <td className={td}><Missing items={r.missing} /></td>
             </tr>))}</tbody>

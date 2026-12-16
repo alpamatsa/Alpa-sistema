@@ -11,6 +11,8 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida.");
 const optDate = date.or(z.literal("")).transform((v) => (v === "" ? null : v));
 const money = (label: string) => z.string().trim().transform((v) => (v.includes(",") ? v.replace(/\./g, "").replace(",", ".") : v)).refine((v) => v !== "" && Number.isFinite(Number(v)), `${label}: poné un importe válido.`).transform(Number);
 const AMOUNTS = ["subtotal", "discount", "net_untaxed", "net_exempt", "net_taxed", "vat_2_5", "vat_5", "vat_10_5", "vat_21", "vat_27", "perc_vat", "perc_iibb", "other_taxes", "total"] as const;
+const CONCEPTS = AMOUNTS.filter((k) => k !== "total" && k !== "subtotal");
+const parseMoney = (v: string) => { const t = v.trim(); if (t === "") return NaN; const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t); return Number.isFinite(n) ? n : NaN; };
 
 const schema = z.object({
   issue_date: date, due_date: optDate, service_from: optDate, service_to: optDate,
@@ -21,7 +23,7 @@ const schema = z.object({
   exchange_rate_source: txt(60), category_id: z.string().uuid().or(z.literal("")).transform((v) => (v === "" ? null : v)),
   products_text: txt(2000), payment_method_text: txt(100), internal_note: txt(2000),
   confirm_amounts: z.boolean(),
-  ...Object.fromEntries(AMOUNTS.map((k) => [k, money(k)])),
+  subtotal: money("Subtotal"), total: money("Total"),
 }) as unknown as z.ZodType<Record<string, unknown>>;
 
 export async function updatePurchaseAction(docId: string, _prev: FormState, fd: FormData): Promise<FormState> {
@@ -32,6 +34,18 @@ export async function updatePurchaseAction(docId: string, _prev: FormState, fd: 
   const parsed = schema.safeParse(raw);
   if (!parsed.success) return { error: parsed.error.issues[0].message, ok: false };
   const v = parsed.data;
+  // Conceptos de importe (neto, IVA por alicuota, percepciones...): los que no estan en la lista quedan en cero.
+  const keys = fd.getAll("row_key").map(String), amts = fd.getAll("row_amount").map(String);
+  for (const k of CONCEPTS) v[k] = 0;
+  const seen = new Set<string>();
+  for (let i = 0; i < keys.length; i++) {
+    if (!(CONCEPTS as readonly string[]).includes(keys[i])) return { error: "Concepto de importe no válido.", ok: false };
+    if (seen.has(keys[i])) return { error: "Hay un concepto repetido en los importes.", ok: false };
+    seen.add(keys[i]);
+    const n = amts[i].trim() === "" ? 0 : parseMoney(amts[i]);
+    if (Number.isNaN(n)) return { error: "Hay un importe que no es un número válido.", ok: false };
+    v[keys[i]] = n;
+  }
   const supabase = await createClient();
   const { data: cur } = await supabase.from("purchase_documents").select(AMOUNTS.join(",")).eq("id", docId).maybeSingle();
   if (!cur) return { error: "No se encontró el comprobante (o no tenés permiso para verlo).", ok: false };

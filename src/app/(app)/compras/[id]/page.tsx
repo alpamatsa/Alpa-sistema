@@ -3,11 +3,13 @@ import { notFound } from "next/navigation";
 import { updatePurchaseAction } from "@/modules/purchases/actions";
 import { getMyPermissions } from "@/shared/lib/permissions";
 import { createClient } from "@/shared/lib/supabase/server";
+import { AmountRows } from "@/shared/ui/amount-rows";
 import { Area, Card, Check, Confirm, EditForm, Field, Pick } from "@/shared/ui/edit-form";
 
 const KIND: Record<string, string> = { invoice: "Factura", credit_note: "Nota de crédito", debit_note: "Nota de débito", internal: "Comprobante interno" };
-const AMOUNTS: [string, string][] = [["subtotal", "Subtotal"], ["discount", "Descuento"], ["net_untaxed", "Neto no gravado"], ["net_exempt", "Neto exento"], ["net_taxed", "Neto gravado"],
-  ["vat_2_5", "IVA 2,5%"], ["vat_5", "IVA 5%"], ["vat_10_5", "IVA 10,5%"], ["vat_21", "IVA 21%"], ["vat_27", "IVA 27%"], ["perc_vat", "Percepción IVA"], ["perc_iibb", "Percepción IIBB"], ["other_taxes", "Otros impuestos"], ["total", "Total"]];
+const CONCEPTS: { key: string; label: string }[] = [{ key: "net_taxed", label: "Neto gravado" }, { key: "net_untaxed", label: "Neto no gravado" }, { key: "net_exempt", label: "Neto exento" },
+  { key: "vat_21", label: "IVA 21 %" }, { key: "vat_10_5", label: "IVA 10,5 %" }, { key: "vat_27", label: "IVA 27 %" }, { key: "vat_5", label: "IVA 5 %" }, { key: "vat_2_5", label: "IVA 2,5 %" },
+  { key: "perc_vat", label: "Percepción IVA" }, { key: "perc_iibb", label: "Percepción IIBB" }, { key: "other_taxes", label: "Otros impuestos" }, { key: "discount", label: "Descuento" }];
 const fmt = (n: unknown) => Number(n ?? 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
 
 export default async function CompraFicha({ params }: { params: Promise<{ id: string }> }) {
@@ -42,11 +44,16 @@ export default async function CompraFicha({ params }: { params: Promise<{ id: st
             <Field name="point_of_sale" label="Punto de venta" value={d.point_of_sale} />
             <Field name="doc_number" label="Número" value={d.doc_number} />
             <Pick name="category_id" label="Categoría" value={d.category_id} options={(cats ?? []).map((c) => [c.id as string, c.name as string])} empty="A confirmar" />
-            <Field name="service_from" label="Servicio desde" type="date" value={d.service_from} />
-            <Field name="service_to" label="Servicio hasta" type="date" value={d.service_to} />
             <Field name="payment_method_text" label="Medio de pago" value={d.payment_method_text} />
             <Area name="products_text" label="Productos o detalle" value={d.products_text} />
             <Area name="internal_note" label="Nota interna" value={d.internal_note} />
+            <details className="sm:col-span-2">
+              <summary className="cursor-pointer text-sm font-medium text-muted">Período del servicio (opcional)</summary>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                <Field name="service_from" label="Servicio desde" type="date" value={d.service_from} />
+                <Field name="service_to" label="Servicio hasta" type="date" value={d.service_to} />
+              </div>
+            </details>
           </Card>
           <Card title="Moneda y tipo de cambio">
             <Pick name="currency_code" label="Moneda original" value={d.currency_code} options={[["ARS", "Pesos (ARS)"], ["USD", "Dólares (USD)"]]} />
@@ -55,7 +62,9 @@ export default async function CompraFicha({ params }: { params: Promise<{ id: st
             <Check name="currency_confirmed" label="Moneda confirmada (marcá esto cuando verificaste que es la moneda real del comprobante)" checked={!!d.currency_confirmed} />
           </Card>
           <Card title="Importes">
-            {AMOUNTS.map(([k, l]) => <Field key={k} name={k} label={l} value={fmt(d[k])} />)}
+            <Field name="subtotal" label="Subtotal" value={fmt(d.subtotal)} />
+            <Field name="total" label="Total" value={fmt(d.total)} />
+            <AmountRows concepts={CONCEPTS} initial={CONCEPTS.filter((c) => Number(d[c.key] ?? 0) !== 0).map((c) => ({ key: c.key, amount: fmt(d[c.key]) }))} />
             <Confirm name="confirm_amounts" label="Confirmo que quiero cambiar los importes de este comprobante. El cambio queda registrado en la auditoría." />
           </Card>
         </fieldset>

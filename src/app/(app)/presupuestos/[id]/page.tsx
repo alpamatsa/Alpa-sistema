@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { quoteTotals, money } from "@/modules/quotes/calc";
+import { convertQuoteAction } from "@/modules/quotes/actions";
 import { getMyPermissions } from "@/shared/lib/permissions";
 import { createClient } from "@/shared/lib/supabase/server";
 
@@ -9,15 +10,17 @@ const date = (d: unknown) => (typeof d === "string" && d ? d.split("-").reverse(
 const ars = (v: unknown) => `$ ${money(Number(v ?? 0))}`;
 const STATUS: Record<string, string> = { draft: "Borrador", pending: "Pendiente", accepted: "Aceptado", converted: "Venta", rejected: "Rechazado", expired: "Vencido", unknown: "Sin estado" };
 
-export default async function PresupuestoPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function PresupuestoPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string }> }) {
   const { id } = await params;
+  const { err } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const perms = await getMyPermissions();
   if (!perms.has("quotes.read")) notFound();
   const supabase = await createClient();
-  const [{ data: q }, { data: lines }] = await Promise.all([
+  const [{ data: q }, { data: lines }, { data: soldAs }] = await Promise.all([
     supabase.from("v_quote_list").select("*").eq("id", id).maybeSingle(),
     supabase.from("quote_lines").select("line_no,code_text,description,quantity,unit_price,discount_pct,vat_rate").eq("quote_id", id).order("line_no"),
+    perms.has("sales.read") ? supabase.from("sales").select("id,number").eq("quote_id", id).is("deleted_at", null).neq("status", "cancelled").maybeSingle() : Promise.resolve({ data: null }),
   ]);
   if (!q) notFound();
   const r = q as Row;
@@ -38,6 +41,9 @@ export default async function PresupuestoPage({ params }: { params: Promise<{ id
           {ls.length > 0 && <a href={`/presupuestos/${id}/pdf`} target="_blank" className="btn-primary">Descargar PDF</a>}
         </div>
       </header>
+
+      {err && <p role="alert" className="text-sm text-danger">{err}</p>}
+      {soldAs && <p className="text-sm">Convertido en la venta <Link href={`/ventas/${soldAs.id}`} className="text-brand-fg hover:underline">N° {String(soldAs.number)}</Link>.</p>}
 
       <section className="glass rounded-2xl p-5">
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -73,6 +79,18 @@ export default async function PresupuestoPage({ params }: { params: Promise<{ id
           {ls.length > 0 && Math.abs(t.total - Number(r.total)) > 0.01 && <p className="text-xs text-danger">El total guardado difiere del recalculado ({ars(t.total)}).</p>}
         </dl>
       </section>
+
+      {perms.has("quotes.update") && perms.has("sales.create") && r.status !== "converted" && !soldAs && ls.length > 0 && r.customer_id && (
+        <form action={convertQuoteAction.bind(null, id)} className="glass space-y-3 rounded-2xl p-5">
+          <h2 className="text-base font-semibold">Convertir en venta</h2>
+          <p className="text-sm text-muted">Se crea una venta con el mismo cliente, productos e importes, y el presupuesto pasa a «Venta». Por ahora no descuenta stock ni guarda costos.</p>
+          <label className="block max-w-xs space-y-1.5 text-sm font-medium">Fecha de la venta
+            <input type="date" name="sale_date" defaultValue={new Date().toISOString().slice(0, 10)} className="field w-full font-normal" />
+          </label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="confirm" className="h-4 w-4" />Confirmo que quiero convertir este presupuesto en venta</label>
+          <button type="submit" className="btn-primary">Convertir en venta</button>
+        </form>
+      )}
 
       <section className="glass grid gap-4 rounded-2xl p-5 lg:grid-cols-2">
         <Field k="Formas de pago" v={r.payment_terms_text} /><Field k="Métodos de envío" v={r.shipping_terms_text} />

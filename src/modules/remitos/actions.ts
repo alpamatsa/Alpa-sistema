@@ -12,7 +12,7 @@ export async function createRemitoAction(saleId: string, fd: FormData): Promise<
   const back = (m: string) => redirect(`/ventas/${saleId}/remito?err=${encodeURIComponent(m)}`);
   const perms = await getMyPermissions();
   if (!canCreate(perms)) back("Tu usuario no tiene permiso para crear remitos.");
-  const lines: { sale_line_id: string; quantity: number; observations: string }[] = [];
+  const lines: { sale_line_id: string; quantity: number; observations: string; description: string }[] = [];
   for (const [k, v] of fd.entries()) {
     const m = /^q_([0-9a-f-]{36})$/i.exec(k);
     if (!m) continue;
@@ -21,7 +21,7 @@ export async function createRemitoAction(saleId: string, fd: FormData): Promise<
     const n = Number(raw.includes(",") ? raw.replace(/\./g, "").replace(",", ".") : raw);
     if (!Number.isFinite(n) || n < 0) back("Revisá las cantidades: tienen que ser números positivos.");
     if (n === 0) continue;
-    lines.push({ sale_line_id: m[1], quantity: n, observations: text(fd, `o_${m[1]}`, 200) });
+    lines.push({ sale_line_id: m[1], quantity: n, observations: text(fd, `o_${m[1]}`, 200), description: text(fd, `d_${m[1]}`, 300) });
   }
   if (!lines.length) back("Poné cantidad en al menos un producto.");
   const dateRaw = text(fd, "issue_date", 10);

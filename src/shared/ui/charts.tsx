@@ -1,5 +1,5 @@
 /** Gráficos simples en SVG (sin librerías): se dibujan en el servidor y se adaptan al ancho. */
-export const SERIES_COLORS = { sales: "#1B8DBF", purchases: "#E0A030", expenses: "#8A94A6", result: "#2E9E6B" } as const;
+export const SERIES_COLORS = { sales: "#0E86C0", purchases: "#7CC8E8", expenses: "#5B6CF0", result: "#14A38B" } as const;
 
 export const money = (n: number) => `$ ${n.toLocaleString("es-AR", { maximumFractionDigits: 0 })}`;
 export function compact(n: number) {
@@ -76,8 +76,8 @@ export function HBars({ rows, color, caption }: { rows: { name: string; value: n
   );
 }
 
-export const PALETTE = ["#1B8DBF", "#E0A030", "#2E9E6B", "#8A6FD1", "#D9576B", "#5BB8C9"];
-const OTHER = "#8A94A6";
+export const PALETTE = ["#0E86C0", "#7CC8E8", "#14A38B", "#5B6CF0", "#2B4A6F", "#A8B4C4"];
+const OTHER = "#CBD3DE";
 
 /** Líneas por período (por ejemplo, acumulados). */
 export function LineChart({ labels, series, caption }: { labels: string[]; series: BarSeries[]; caption: string }) {

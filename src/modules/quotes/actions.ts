@@ -68,3 +68,18 @@ export async function updateQuoteAction(id: string, _prev: QuoteState, formData:
   revalidatePath("/presupuestos");
   redirect(`/presupuestos/${id}`);
 }
+
+/** Convierte un presupuesto en venta: copia productos e importes (no mueve stock ni guarda costos todavía). */
+export async function convertQuoteAction(id: string, fd: FormData): Promise<void> {
+  const perms = await getMyPermissions();
+  if (!perms.has("quotes.update") || !perms.has("sales.create")) redirect(`/presupuestos/${id}?err=${encodeURIComponent("Tu usuario no tiene permiso para convertir presupuestos en ventas.")}`);
+  if (fd.get("confirm") !== "on") redirect(`/presupuestos/${id}?err=${encodeURIComponent("Tildá la confirmación para convertir.")}`);
+  const raw = String(fd.get("sale_date") ?? "");
+  const saleDate = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("convert_quote_to_sale", { p_quote_id: id, p_sale_date: saleDate, p_notes: null });
+  if (error) redirect(`/presupuestos/${id}?err=${encodeURIComponent(error.message.slice(0, 200))}`);
+  revalidatePath("/presupuestos");
+  revalidatePath("/ventas");
+  redirect(`/ventas/${(data as { id: string }).id}`);
+}

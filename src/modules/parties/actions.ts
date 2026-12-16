@@ -1,28 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { redirect } from "next/navigation";
+import { partySchema } from "./schema";
 import { getMyPermissions } from "@/shared/lib/permissions";
 import { createClient } from "@/shared/lib/supabase/server";
 import type { FormState } from "@/shared/ui/edit-form";
-
-const opt = (max: number) => z.string().trim().max(max).transform((v) => (v === "" ? null : v));
-const schema = z.object({
-  name: z.string().trim().min(1, "El nombre no puede quedar vacío.").max(200),
-  party_type: z.enum(["person", "company"], "Elegí persona o empresa."),
-  legal_name: opt(200), dni: opt(20), website: opt(200), notes: opt(2000),
-  cuit: z.string().transform((v) => v.replace(/\D/g, "")).refine((v) => v === "" || v.length === 11, "El CUIT tiene que tener 11 números.").transform((v) => (v === "" ? null : v)),
-  vat_condition: z.enum(["responsable_inscripto", "monotributo", "exento", "consumidor_final", "no_alcanzado", ""]).transform((v) => (v === "" ? null : v)),
-  is_active: z.boolean(),
-  c_name: opt(200), c_position: opt(100), c_email: opt(200), c_phone: opt(40), c_mobile: opt(40),
-  a_street: opt(200), a_locality: opt(100), a_province: opt(100), a_postal_code: opt(20),
-});
 
 export async function updatePartyAction(kind: "customer" | "supplier", partyId: string, _prev: FormState, fd: FormData): Promise<FormState> {
   const module = kind === "customer" ? "customers" : "suppliers";
   if (!(await getMyPermissions()).has(`${module}.update`)) return { error: "Tu usuario no tiene permiso para editar.", ok: false };
   const g = (k: string) => String(fd.get(k) ?? "");
-  const parsed = schema.safeParse({
+  const parsed = partySchema.safeParse({
     name: g("name"), party_type: g("party_type"), legal_name: g("legal_name"), dni: g("dni"), website: g("website"), notes: g("notes"),
     cuit: g("cuit"), vat_condition: g("vat_condition"), is_active: fd.get("is_active") === "on",
     c_name: g("c_name"), c_position: g("c_position"), c_email: g("c_email"), c_phone: g("c_phone"), c_mobile: g("c_mobile"),
@@ -58,4 +47,27 @@ export async function updatePartyAction(kind: "customer" | "supplier", partyId: 
   }
   revalidatePath(kind === "customer" ? "/clientes" : "/proveedores");
   return { error: null, ok: true };
+}
+
+export async function createPartyAction(kind: "customer" | "supplier", _prev: FormState, fd: FormData): Promise<FormState> {
+  const module = kind === "customer" ? "customers" : "suppliers";
+  if (!(await getMyPermissions()).has(`${module}.create`)) return { error: "Tu usuario no tiene permiso para crear.", ok: false };
+  const g = (k: string) => String(fd.get(k) ?? "");
+  const parsed = partySchema.safeParse({
+    name: g("name"), party_type: g("party_type"), legal_name: g("legal_name"), dni: g("dni"), website: g("website"), notes: g("notes"),
+    cuit: g("cuit"), vat_condition: g("vat_condition"), is_active: true,
+    c_name: g("c_name"), c_position: g("c_position"), c_email: g("c_email"), c_phone: g("c_phone"), c_mobile: g("c_mobile"),
+    a_street: g("a_street"), a_locality: g("a_locality"), a_province: g("a_province"), a_postal_code: g("a_postal_code"),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0].message, ok: false };
+  const v = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("create_party", { p_kind: kind, p: {
+    name: v.name, party_type: v.party_type, legal_name: v.legal_name, dni: v.dni, website: v.website, notes: v.notes, cuit: v.cuit, vat_condition: v.vat_condition,
+    contact: { name: v.c_name, position: v.c_position, email: v.c_email, phone: v.c_phone, mobile: v.c_mobile },
+    address: { street: v.a_street, locality: v.a_locality, province: v.a_province, postal_code: v.a_postal_code },
+  } });
+  if (error) return { error: error.message, ok: false };
+  revalidatePath(kind === "customer" ? "/clientes" : "/proveedores");
+  redirect(`/${kind === "customer" ? "clientes" : "proveedores"}/${(data as { id: string }).id}`);
 }

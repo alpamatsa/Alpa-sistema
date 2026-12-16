@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createRemitoAction } from "@/modules/remitos/actions";
 import { getMyPermissions } from "@/shared/lib/permissions";
+import { RemitoLines } from "@/shared/ui/remito-lines";
 import { createClient } from "@/shared/lib/supabase/server";
 
 type Row = Record<string, string | number | null>;
@@ -38,25 +39,11 @@ export default async function NuevoRemito({ params, searchParams }: { params: Pr
       <header className="space-y-1">
         <Link href={`/ventas/${id}`} className="text-sm text-muted hover:underline">Venta {num}</Link>
         <h1 className="text-[1.75rem] font-semibold leading-tight tracking-tight">Crear remito</h1>
-        <p className="text-sm text-muted">{String(s.customer_name ?? "")}. Poné la cantidad que sale en este remito; el resto queda pendiente para otro remito.</p>
+        <p className="text-sm text-muted">{String(s.customer_name ?? "")}. Cambiá la cantidad o el texto de cada producto, y quitá lo que no viaja con el flete (servicios, colocación, retiro). Lo que no se remite queda pendiente en la venta.</p>
         {err && <p role="alert" className="text-sm text-danger">{err}</p>}
       </header>
       <form action={createRemitoAction.bind(null, id)} className="space-y-5">
-        <section className="glass rounded-2xl p-5">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead><tr className="text-left text-xs text-muted"><th className="py-2 pr-3">Código</th><th className="pr-3">Producto</th><th className="pr-3 text-right">Vendido</th><th className="pr-3 text-right">Ya remitido</th><th className="pr-3 text-right">Pendiente</th><th className="pr-3">Cantidad</th><th>Observaciones</th></tr></thead>
-              <tbody>{ls.map((l) => (
-                <tr key={String(l.id)} className="border-t border-line align-top">
-                  <td className="py-2 pr-3 font-mono text-xs">{l.code_text ?? ""}</td><td className="pr-3">{l.description}</td>
-                  <td className="pr-3 text-right">{qty(Number(l.quantity))}</td><td className="pr-3 text-right">{qty(Number(l.quantity) - l.pending)}</td><td className="pr-3 text-right">{qty(l.pending)}</td>
-                  <td className="pr-3">{l.pending > 0 ? <input name={`q_${l.id}`} inputMode="decimal" defaultValue={qty(l.pending)} aria-label={`Cantidad de ${l.description}`} className={`${inp} w-24 text-right`} /> : <span className="text-muted">Completo</span>}</td>
-                  <td>{l.pending > 0 && <input name={`o_${l.id}`} aria-label="Observaciones" className={inp} />}</td>
-                </tr>))}</tbody>
-            </table>
-          </div>
-          <p className="mt-3 text-xs text-muted">Dejá la cantidad vacía o en 0 para no incluir ese producto.</p>
-        </section>
+        <RemitoLines rows={ls.map((l) => ({ id: String(l.id), code: String(l.code_text ?? ""), description: String(l.description), sold: Number(l.quantity), done: Number(l.quantity) - l.pending, pending: l.pending }))} />
         <section className="glass grid gap-4 rounded-2xl p-5 sm:grid-cols-2">
           <label className="space-y-1.5 text-sm font-medium">Fecha<input type="date" name="issue_date" defaultValue={today} className={inp} /></label>
           <label className="space-y-1.5 text-sm font-medium">Total de bultos<input name="packages" inputMode="numeric" className={inp} /></label>

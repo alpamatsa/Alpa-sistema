@@ -35,7 +35,7 @@ export function ComboBox<T>({ endpoint, value, onText, onPick, render, placehold
       <input value={value} placeholder={placeholder} autoComplete="off" className="field w-full"
         onChange={(e) => { onText(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} />
       {open && items.length > 0 && (
-        <ul className="glass absolute left-0 right-0 z-30 mt-1 max-h-72 overflow-y-auto rounded-xl p-1 text-sm" role="listbox">
+        <ul className="absolute left-0 right-0 z-30 mt-1 border border-line bg-raised shadow-xl max-h-72 overflow-y-auto rounded-xl p-1 text-sm" role="listbox">
           {items.map((it, i) => (
             <li key={i}>
               <button type="button" className="w-full rounded-lg px-3 py-2 text-left hover:bg-brand/10"

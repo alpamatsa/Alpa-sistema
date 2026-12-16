@@ -67,8 +67,8 @@ export function Pagination({ page, total, params }: { page: number; total: numbe
   );
 }
 
-export function TableShell({ children }: { children: React.ReactNode }) {
-  return <div className="glass overflow-x-auto rounded-2xl"><table className="w-full min-w-[40rem] text-left text-sm [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-brand/[0.06]">{children}</table></div>;
+export function TableShell({ children, id }: { children: React.ReactNode; id?: string }) {
+  return <div className="glass overflow-x-auto rounded-2xl"><table id={id} className="w-full min-w-[40rem] text-left text-sm [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-brand/[0.06]">{children}</table></div>;
 }
 export const th = "px-4 py-3 text-xs font-medium text-muted";
 export const td = "px-4 py-3 align-top";

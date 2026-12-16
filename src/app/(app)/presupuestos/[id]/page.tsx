@@ -12,7 +12,8 @@ const STATUS: Record<string, string> = { draft: "Borrador", pending: "Pendiente"
 export default async function PresupuestoPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  if (!(await getMyPermissions()).has("quotes.read")) notFound();
+  const perms = await getMyPermissions();
+  if (!perms.has("quotes.read")) notFound();
   const supabase = await createClient();
   const [{ data: q }, { data: lines }] = await Promise.all([
     supabase.from("v_quote_list").select("*").eq("id", id).maybeSingle(),
@@ -32,7 +33,10 @@ export default async function PresupuestoPage({ params }: { params: Promise<{ id
           <h1 className="text-[1.75rem] font-semibold leading-tight tracking-tight">Presupuesto {String(r.number).padStart(8, "0")}</h1>
           <p className="text-sm text-muted">{STATUS[String(r.status)] ?? String(r.status)} · {r.customer_name}</p>
         </div>
-        {ls.length > 0 && <a href={`/presupuestos/${id}/pdf`} target="_blank" className="btn-primary">Descargar PDF</a>}
+        <div className="flex gap-2">
+          {perms.has("quotes.update") && <Link href={`/presupuestos/${id}/editar`} className="btn-ghost">Editar</Link>}
+          {ls.length > 0 && <a href={`/presupuestos/${id}/pdf`} target="_blank" className="btn-primary">Descargar PDF</a>}
+        </div>
       </header>
 
       <section className="glass rounded-2xl p-5">

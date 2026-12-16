@@ -15,13 +15,25 @@ const blank = (key: number): Line => ({ key, variantId: null, code: "", descript
 const lbl = "block space-y-1.5 text-sm font-medium";
 const fmtCuit = (c: string | null) => (c && c.length === 11 ? `${c.slice(0, 2)}-${c.slice(2, 10)}-${c.slice(10)}` : null);
 
-export function QuoteForm({ defaults, categories }: { defaults: Defaults; categories: string[] }) {
-  const [state, action, pending] = useActionState<QuoteState, FormData>(createQuoteAction, { error: null });
-  const [customer, setCustomer] = useState<Customer | null>(null);
+export type QuoteInitial = {
+  customer: Customer | null; lines: Line[]; hasLines: boolean; status: string;
+  salesperson: string; customerNote: string; internalNote: string;
+};
+const STATUS_OPTS: [string, string][] = [["pending", "Pendiente"], ["accepted", "Aceptado"], ["rejected", "Rechazado"], ["expired", "Vencido"], ["draft", "Borrador"]];
+
+export function QuoteForm({ defaults, categories, initial, saveAction, cancelHref = "/presupuestos" }: {
+  defaults: Defaults; categories: string[]; initial?: QuoteInitial;
+  saveAction?: (prev: QuoteState, fd: FormData) => Promise<QuoteState>; cancelHref?: string;
+}) {
+  const editing = !!initial;
+  const showLines = !editing || initial.hasLines;
+  const [state, action, pending] = useActionState<QuoteState, FormData>(saveAction ?? createQuoteAction, { error: null });
+  const [customer, setCustomer] = useState<Customer | null>(initial?.customer ?? null);
   const [customerText, setCustomerText] = useState("");
-  const [lines, setLines] = useState<Line[]>([blank(1)]);
-  const [next, setNext] = useState(2);
-  const [f, setF] = useState({ ...defaults, salesperson: "", customerNote: "", internalNote: "" });
+  const [status, setStatus] = useState(initial?.status ?? "pending");
+  const [lines, setLines] = useState<Line[]>(initial?.lines.length ? initial.lines : [blank(1)]);
+  const [next, setNext] = useState((initial?.lines.length ?? 1) + 1);
+  const [f, setF] = useState({ ...defaults, salesperson: initial?.salesperson ?? "", customerNote: initial?.customerNote ?? "", internalNote: initial?.internalNote ?? "" });
   const set = (k: keyof typeof f, v: string) => setF((p) => ({ ...p, [k]: v }));
   const upd = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
@@ -32,10 +44,11 @@ export function QuoteForm({ defaults, categories }: { defaults: Defaults; catego
     customer_id: customer?.party_id ?? "", issue_date: f.issueDate, valid_until: f.validUntil, category: f.category,
     salesperson: f.salesperson, payment_terms: f.paymentTerms, shipping_terms: f.shippingTerms,
     customer_note: f.customerNote, internal_note: f.internalNote,
-    lines: lines.filter((l) => l.description.trim()).map((l) => ({
+    ...(editing ? { status } : {}),
+    ...(showLines ? { lines: lines.filter((l) => l.description.trim()).map((l) => ({
       variant_id: l.variantId, code: l.code || null, description: l.description, quantity: num(l.quantity),
       unit_price: num(l.unitPrice), discount_pct: num(l.discountPct), vat_rate: l.vatRate,
-    })),
+    })) } : {}),
   });
 
   return (
@@ -65,11 +78,14 @@ export function QuoteForm({ defaults, categories }: { defaults: Defaults; catego
           <label className={lbl}>Vencimiento<input type="date" value={f.validUntil} onChange={(e) => set("validUntil", e.target.value)} className="field w-full font-normal" /></label>
           <label className={lbl}>Categoría
             <select value={f.category} onChange={(e) => set("category", e.target.value)} className="field w-full font-normal">{categories.map((c) => <option key={c}>{c}</option>)}</select></label>
+          {editing && initial.status !== "converted" && <label className={lbl}>Estado
+            <select value={status} onChange={(e) => setStatus(e.target.value)} className="field w-full font-normal">{STATUS_OPTS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>}
           <label className={lbl}>Vendedor<input value={f.salesperson} onChange={(e) => set("salesperson", e.target.value)} className="field w-full font-normal" /></label>
         </div>
       </section>
 
-      <section className="glass relative z-20 rounded-2xl p-5">
+      {!showLines && <p className="glass rounded-2xl p-5 text-sm text-muted">Este presupuesto viene de Contagram y no tiene detalle de productos, así que acá solo se editan sus datos y su estado. El total no cambia.</p>}
+      {showLines && <section className="glass relative z-20 rounded-2xl p-5">
         <h2 className="mb-3 text-base font-semibold">Productos</h2>
         <div className="space-y-3">
           {lines.map((l, i) => {
@@ -104,7 +120,7 @@ export function QuoteForm({ defaults, categories }: { defaults: Defaults; catego
           {totals.byVat.filter(([r]) => r > 0).map(([r, v]) => <div key={r} className="flex justify-between"><dt className="text-muted">IVA {String(r).replace(".", ",")}%</dt><dd>$ {money(v.vat)}</dd></div>)}
           <div className="flex justify-between border-t border-line pt-2 text-base font-semibold"><dt>Total</dt><dd>$ {money(totals.total)}</dd></div>
         </dl>
-      </section>
+      </section>}
 
       <section className="glass rounded-2xl p-5">
         <div className="grid gap-4 lg:grid-cols-2">
@@ -117,8 +133,8 @@ export function QuoteForm({ defaults, categories }: { defaults: Defaults; catego
 
       {state.error && <p role="alert" className="text-sm text-danger">{state.error}</p>}
       <div className="flex justify-end gap-3">
-        <a href="/presupuestos" className="btn-ghost">Cancelar</a>
-        <button type="submit" disabled={pending || !customer} className="btn-primary">{pending ? "Guardando…" : "Guardar presupuesto"}</button>
+        <a href={cancelHref} className="btn-ghost">Cancelar</a>
+        <button type="submit" disabled={pending || (!editing && !customer)} className="btn-primary">{pending ? "Guardando…" : editing ? "Guardar cambios" : "Guardar presupuesto"}</button>
       </div>
     </form>
   );

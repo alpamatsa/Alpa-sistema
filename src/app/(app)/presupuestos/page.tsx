@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { getMyPermissions } from "@/shared/lib/permissions";
 import { createClient } from "@/shared/lib/supabase/server";
 import type { PickerColumn } from "@/shared/ui/column-picker";
 import { FilterPanel, SelectF, TextF, unique } from "@/shared/ui/filter-kit";
@@ -24,7 +26,7 @@ const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 const COLS: (PickerColumn & { right?: boolean; cell: (r: Row) => React.ReactNode })[] = [
   { key: "estado", label: "Estado", cell: (r) => <span className={`chip ${STATUS_CLASS[String(r.status)] ?? ""}`}>{STATUS[String(r.status)] ?? String(r.status)}</span> },
-  { key: "numero", label: "N° de presupuesto", cell: (r) => <span className="font-mono text-xs">{String(r.number).padStart(8, "0")}</span> },
+  { key: "numero", label: "N° de presupuesto", cell: (r) => <Link href={`/presupuestos/${r.id}`} className="font-mono text-xs text-brand hover:underline">{String(r.number).padStart(8, "0")}</Link> },
   { key: "emision", label: "Emisión", cell: (r) => date(r.issue_date) },
   { key: "venc", label: "Vencimiento", cell: (r) => date(r.valid_until) },
   { key: "cliente", label: "Cliente", cell: (r) => <>{dash(r.customer_name)}{!r.customer_id && <span className="ml-2 text-xs text-muted">sin vincular</span>}</> },
@@ -86,6 +88,7 @@ function applyFilters(query: any, f: Filters) {
 
 export default async function PresupuestosPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
+  const canCreate = (await getMyPermissions()).has("quotes.create");
   const f = Object.fromEntries(FIELDS.map((k) => [k, cleanQuery(sp[k])])) as Filters;
   if (!STATUS[f.estado]) f.estado = "";
   if (f.vinc !== "si" && f.vinc !== "no") f.vinc = "";
@@ -125,8 +128,11 @@ export default async function PresupuestosPage({ searchParams }: { searchParams:
 
   return (
     <div className="space-y-5">
-      <ListHeader title="Presupuestos" total={error ? null : count ?? 0}
-        subtitle="Historial importado de Contagram, solo lectura. El listado de origen trae solo los totales: el detalle de productos de cada presupuesto todavía no está cargado. Los importes figuran en pesos." />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <ListHeader title="Presupuestos" total={error ? null : count ?? 0}
+          subtitle="Historial importado de Contagram más los presupuestos nuevos. Los de Contagram traen solo los totales: el detalle de productos no está cargado. Los importes figuran en pesos." />
+        {canCreate && <Link href="/presupuestos/nuevo" className="btn-primary">Nuevo presupuesto</Link>}
+      </div>
 
       <div className="glass grid grid-cols-2 divide-line rounded-2xl sm:grid-cols-4 sm:divide-x">
         {([["Cantidad de presupuestos", String(sum.n), ""], ["Total presupuestado", ars(sum.total), "text-brand-fg"],

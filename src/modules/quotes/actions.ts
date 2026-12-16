@@ -1,0 +1,43 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { createClient } from "@/shared/lib/supabase/server";
+import { VAT_RATES } from "@/modules/quotes/calc";
+
+const line = z.object({
+  variant_id: z.string().uuid().nullable(),
+  code: z.string().trim().max(40).nullable(),
+  description: z.string().trim().min(1, "Cada línea necesita una descripción.").max(300),
+  quantity: z.number().positive("La cantidad tiene que ser mayor a cero."),
+  unit_price: z.number().min(0, "El precio no puede ser negativo."),
+  discount_pct: z.number().min(0).max(100, "La bonificación va de 0 a 100."),
+  vat_rate: z.number().refine((v) => (VAT_RATES as readonly number[]).includes(v), "IVA no válido."),
+});
+const quote = z.object({
+  customer_id: z.string().uuid("Elegí un cliente."),
+  issue_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha de emisión inválida."),
+  valid_until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha de vencimiento inválida.").or(z.literal("")),
+  category: z.string().trim().max(60),
+  salesperson: z.string().trim().max(80),
+  payment_terms: z.string().trim().max(1000),
+  shipping_terms: z.string().trim().max(1000),
+  customer_note: z.string().trim().max(2000),
+  internal_note: z.string().trim().max(2000),
+  lines: z.array(line).min(1, "Agregá al menos un producto.").max(200),
+});
+
+export type QuoteState = { error: string | null };
+
+export async function createQuoteAction(_prev: QuoteState, formData: FormData): Promise<QuoteState> {
+  let raw: unknown;
+  try { raw = JSON.parse(String(formData.get("payload") ?? "")); } catch { return { error: "No se pudo leer el presupuesto. Probá de nuevo." }; }
+  const parsed = quote.safeParse(raw);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("create_quote", { p: parsed.data });
+  if (error) return { error: error.message.includes("permission") || error.code === "42501" ? "No tenés permiso para crear presupuestos." : error.message };
+
+  redirect(`/presupuestos/${(data as { id: string }).id}`);
+}

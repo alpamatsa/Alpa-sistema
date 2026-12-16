@@ -28,7 +28,7 @@ export default async function ProductosPage({ searchParams }: { searchParams: Pr
         subtitle="Vista de solo lectura de las variantes importadas de Contagram. Las medidas y el peso en blanco quedan “a confirmar”: no se inventaron. Los conflictos entre Contagram y logística están anotados en la importación y todavía no se resolvieron." />
       <SearchBox q={q} placeholder="Buscar por nombre o código…" extra={
         <>
-          <select name="estado" defaultValue={estado} aria-label="Estado" className="rounded-md border border-line bg-bg px-2 py-2 text-sm">
+          <select name="estado" defaultValue={estado} aria-label="Estado" className="field py-2">
             <option value="">Todos los estados</option>
             {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>

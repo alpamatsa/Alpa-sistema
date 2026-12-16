@@ -7,42 +7,32 @@ export default function LoginPage() {
   const [state, action, pending] = useActionState<LoginState, FormData>(login, { error: null });
 
   return (
-    <main className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
-      {/* Unico uso grande del gradiente de marca */}
-      <section className="brand-gradient hidden flex-col justify-between p-12 text-white lg:flex">
-        <span className="text-3xl font-bold tracking-tight">ALPA</span>
-        <p className="max-w-md text-2xl font-medium leading-snug">
-          Ventas, obras, compras, stock y finanzas en un solo lugar.
-        </p>
-      </section>
-
-      <section className="flex items-center justify-center p-6">
-        <form action={action} className="w-full max-w-sm space-y-5">
+    <main className="grid min-h-dvh place-items-center p-6">
+      <div className="glass w-full max-w-sm overflow-hidden rounded-3xl">
+        <div className="brand-gradient h-1.5" aria-hidden />
+        <form action={action} className="space-y-5 p-8">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Ingresar</h1>
-            <p className="mt-1 text-sm text-muted">Usá tu cuenta de ALPA.</p>
+            <span className="text-3xl font-bold tracking-tight">ALPA</span>
+            <p className="mt-2 text-sm text-muted">Ingresá con tu cuenta para ver ventas, obras, compras y stock.</p>
           </div>
 
           <label className="block space-y-1.5 text-sm font-medium">
             Email
-            <input name="email" type="email" autoComplete="email" required
-              className="w-full rounded-lg border border-line bg-bg px-3 py-2.5 text-base font-normal" />
+            <input name="email" type="email" autoComplete="email" required className="field w-full text-base font-normal" />
           </label>
 
           <label className="block space-y-1.5 text-sm font-medium">
             Contraseña
-            <input name="password" type="password" autoComplete="current-password" required
-              className="w-full rounded-lg border border-line bg-bg px-3 py-2.5 text-base font-normal" />
+            <input name="password" type="password" autoComplete="current-password" required className="field w-full text-base font-normal" />
           </label>
 
           {state.error && <p role="alert" className="text-sm text-danger">{state.error}</p>}
 
-          <button type="submit" disabled={pending}
-            className="w-full rounded-lg bg-brand px-4 py-2.5 font-medium text-white hover:bg-brand/90 disabled:opacity-60">
+          <button type="submit" disabled={pending} className="btn-primary w-full py-3 text-base">
             {pending ? "Ingresando…" : "Ingresar"}
           </button>
         </form>
-      </section>
+      </div>
     </main>
   );
 }

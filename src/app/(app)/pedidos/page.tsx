@@ -36,12 +36,12 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
         subtitle="Pedidos a Kocmat importados de la planilla compartida, en dólares. Solo lectura. Los datos faltantes (fechas, tipo de cambio) están a confirmar." />
       <div className="grid gap-3 sm:grid-cols-3">
         {[["Pedido total", usd(sum("amount_total"))], ["Pagado", usd(sum("paid_amount"))], ["Deuda pendiente", usd(deuda)]].map(([k, v]) => (
-          <div key={k} className="rounded-xl border border-line bg-surface p-4">
+          <div key={k} className="glass rounded-2xl p-4">
             <div className="text-xs text-muted">{k}</div><div className="mt-1 text-lg font-semibold">{v}</div>
           </div>))}
       </div>
       <SearchBox q={q} placeholder="Buscar por número, producto, color o notas…" extra={
-        <select name="f" defaultValue={filtro} aria-label="Filtro" className="rounded-md border border-line bg-bg px-2 py-2 text-sm">
+        <select name="f" defaultValue={filtro} aria-label="Filtro" className="field py-2">
           <option value="">Todos</option>
           {Object.entries(FILTROS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>} />

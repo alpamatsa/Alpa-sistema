@@ -1,6 +1,8 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { getMyPermissions } from "@/shared/lib/permissions";
 import { z } from "zod";
 import { createClient } from "@/shared/lib/supabase/server";
 import { VAT_RATES } from "@/modules/quotes/calc";
@@ -40,4 +42,29 @@ export async function createQuoteAction(_prev: QuoteState, formData: FormData): 
   if (error) return { error: error.message.includes("permission") || error.code === "42501" ? "No tenés permiso para crear presupuestos." : error.message };
 
   redirect(`/presupuestos/${(data as { id: string }).id}`);
+}
+
+const editQuote = z.object({
+  customer_id: z.string().uuid().or(z.literal("")),
+  status: z.enum(["draft", "pending", "accepted", "rejected", "expired", "converted"], "Estado no válido."),
+  issue_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha de emisión inválida."),
+  valid_until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha de vencimiento inválida.").or(z.literal("")),
+  category: z.string().trim().max(60), salesperson: z.string().trim().max(80),
+  payment_terms: z.string().trim().max(1000), shipping_terms: z.string().trim().max(1000),
+  customer_note: z.string().trim().max(2000), internal_note: z.string().trim().max(2000),
+  lines: z.array(line).max(200).optional(),
+});
+
+export async function updateQuoteAction(id: string, _prev: QuoteState, formData: FormData): Promise<QuoteState> {
+  if (!(await getMyPermissions()).has("quotes.update")) return { error: "Tu usuario no tiene permiso para editar presupuestos." };
+  let raw: unknown;
+  try { raw = JSON.parse(String(formData.get("payload") ?? "")); } catch { return { error: "No se pudo leer el presupuesto. Probá de nuevo." }; }
+  const parsed = editQuote.safeParse(raw);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (parsed.data.lines && parsed.data.lines.length === 0) return { error: "Agregá al menos un producto." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("update_quote", { p: { ...parsed.data, id } });
+  if (error) return { error: error.message };
+  revalidatePath("/presupuestos");
+  redirect(`/presupuestos/${id}`);
 }

@@ -13,22 +13,14 @@ export default async function ProductosPage({ searchParams }: { searchParams: Pr
   const from = (page - 1) * PAGE_SIZE;
 
   const supabase = await createClient();
-  let query = supabase.from("product_variants_effective")
-    .select("variant_id,code,name,status,kind,length_mm,width_mm,thickness_mm,weight_kg,weight_basis,default_supplier_id", { count: "exact" })
+  let query = supabase.from("v_product_list")
+    .select("variant_id,code,name,status,kind,length_mm,width_mm,thickness_mm,weight_kg,supplier_name,missing", { count: "exact" })
     .order("code").range(from, from + PAGE_SIZE - 1);
   if (q) query = query.or(`name.ilike.%${q}%,code.ilike.%${q}%`);
   if (estado) query = query.eq("status", estado);
+  if (incomplete) query = query.not("missing", "eq", "{}");
   const { data, count, error } = await query;
-
-  const ids = (data ?? []).map((r) => r.variant_id as string);
-  const supIds = [...new Set((data ?? []).map((r) => r.default_supplier_id as string | null).filter(Boolean))] as string[];
-  const [{ data: quality }, { data: sups }] = await Promise.all([
-    ids.length ? supabase.from("v_variant_data_quality").select("variant_id,missing").in("variant_id", ids) : Promise.resolve({ data: [] }),
-    supIds.length ? supabase.from("parties").select("id,name").in("id", supIds) : Promise.resolve({ data: [] }),
-  ]);
-  const qMap = new Map((quality ?? []).map((x) => [x.variant_id as string, x.missing as string[]]));
-  const sMap = new Map((sups ?? []).map((x) => [x.id as string, x.name as string]));
-  const rows = (data ?? []).filter((r) => !incomplete || (qMap.get(r.variant_id as string) ?? []).length > 0);
+  const rows = data ?? [];
 
   return (
     <div className="space-y-5">
@@ -53,12 +45,12 @@ export default async function ProductosPage({ searchParams }: { searchParams: Pr
               <td className={`${td} whitespace-nowrap font-mono text-xs`}>{r.code}</td>
               <td className={td}>{r.name}{r.kind === "service" && <span className="ml-2 text-xs text-muted">servicio</span>}</td>
               <td className={`${td} whitespace-nowrap`}>{STATUS[r.status as string] ?? r.status}</td>
-              <td className={td}>{r.default_supplier_id ? sMap.get(r.default_supplier_id as string) ?? "—" : "—"}</td>
+              <td className={td}>{r.supplier_name ?? "—"}</td>
               <td className={`${td} whitespace-nowrap`}>{num(r.length_mm, "mm")}</td>
               <td className={`${td} whitespace-nowrap`}>{num(r.width_mm, "mm")}</td>
               <td className={`${td} whitespace-nowrap`}>{num(r.thickness_mm, "mm")}</td>
               <td className={`${td} whitespace-nowrap`}>{num(r.weight_kg, "kg")}</td>
-              <td className={td}><Missing items={qMap.get(r.variant_id as string)} /></td>
+              <td className={td}><Missing items={r.missing as string[] | null} /></td>
             </tr>))}</tbody>
         </TableShell>
       )}

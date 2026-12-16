@@ -3,7 +3,7 @@
 import { useActionState, useMemo, useState } from "react";
 import { createQuoteAction, type QuoteState } from "@/modules/quotes/actions";
 import { VAT_RATES, lineNet, money, quoteTotals } from "@/modules/quotes/calc";
-import { ComboBox } from "./combo-box";
+import { ComboBox } from "@/shared/ui/combo-box";
 
 type Customer = { party_id: string; name: string; customer_code: string | null; cuit: string | null; street: string | null; locality: string | null; province: string | null };
 type Product = { variant_id: string; code: string; name: string; status: string; kind: string; vat_sale_rate: number | null; sale_unit: string | null; supplier_name: string | null };

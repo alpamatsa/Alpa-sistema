@@ -49,8 +49,8 @@ export default async function ObrasPage({ searchParams }: { searchParams: Promis
           <h1 className="text-[1.75rem] font-semibold leading-tight tracking-tight">Obras</h1>
           <p className="max-w-3xl text-sm text-muted">Arrastrá una tarjeta a otra etapa para moverla; el cambio queda registrado. Tocá el nombre para ver o editar la obra.</p>
         </header>
-        <Link href={`/obras/calendario?tablero=${board.code}`} className="btn-ghost">Calendario</Link>
-        {perms.has("projects.create") && <Link href={`/obras/nueva?tablero=${board.code}`} className="btn-primary">Nueva obra</Link>}
+        <Link href={`/obras/vista/calendario?tablero=${board.code}`} className="btn-ghost">Calendario</Link>
+        {perms.has("projects.create") && <Link href={`/obras/vista/nueva?tablero=${board.code}`} className="btn-primary">Nueva obra</Link>}
       </div>
 
       <nav aria-label="Tableros" className="flex flex-wrap gap-1.5">

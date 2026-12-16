@@ -36,7 +36,7 @@ export default async function CalendarioObras({ searchParams }: { searchParams: 
   const prev = month === 1 ? `${year - 1}-12` : `${year}-${pad(month - 1)}`;
   const next = month === 12 ? `${year + 1}-01` : `${year}-${pad(month + 1)}`;
   const cells = Array.from({ length: Math.ceil((offset + daysIn) / 7) * 7 }, (_, i) => i - offset + 1);
-  const href = (mes: string) => `/obras/calendario?tablero=${board.code}&mes=${mes}`;
+  const href = (mes: string) => `/obras/vista/calendario?tablero=${board.code}&mes=${mes}`;
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
@@ -52,7 +52,7 @@ export default async function CalendarioObras({ searchParams }: { searchParams: 
         </div>
       </header>
       <nav className="flex flex-wrap gap-2" aria-label="Tableros">
-        {(boards ?? []).map((b) => <Link key={b.id} href={`/obras/calendario?tablero=${b.code}&mes=${year}-${pad(month)}`} aria-current={b.id === board.id ? "page" : undefined} className={b.id === board.id ? "btn-primary !px-3 !py-1.5 text-sm" : "btn-ghost !px-3 !py-1.5 text-sm"}>{b.name}</Link>)}
+        {(boards ?? []).map((b) => <Link key={b.id} href={`/obras/vista/calendario?tablero=${b.code}&mes=${year}-${pad(month)}`} aria-current={b.id === board.id ? "page" : undefined} className={b.id === board.id ? "btn-primary !px-3 !py-1.5 text-sm" : "btn-ghost !px-3 !py-1.5 text-sm"}>{b.name}</Link>)}
       </nav>
       <div className="overflow-x-auto">
         <div className="grid min-w-[44rem] grid-cols-7 gap-1.5">

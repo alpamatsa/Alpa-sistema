@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PARTY_FILTERS, listParties, partyOptions, readPartyFilters, type PartyRow } from "@/shared/lib/party-list";
 import type { PickerColumn } from "@/shared/ui/column-picker";
 import { FilterPanel, SelectF, TextF } from "@/shared/ui/filter-kit";
@@ -18,7 +19,7 @@ const clip = (v: unknown, w = "max-w-xs") => <div className={`${w} truncate`} ti
 type Col = PickerColumn & { cell: (r: PartyRow, kind: "customer" | "supplier") => React.ReactNode; only?: "supplier" | "customer" };
 const COLS: Col[] = [
   { key: "codigo", label: "Código", cell: (r, k) => <span className="font-mono text-xs">{dash(k === "customer" ? r.customer_code : r.supplier_code)}</span> },
-  { key: "nombre", label: "Nombre", cell: (r) => <>{String(r.name)}{r.party_type === "company" && <span className="ml-2 text-xs text-muted">empresa</span>}</> },
+  { key: "nombre", label: "Nombre", cell: (r, k) => <><Link href={`/${k === "customer" ? "clientes" : "proveedores"}/${r.party_id}`} className="font-medium text-brand hover:underline">{String(r.name)}</Link>{r.party_type === "company" && <span className="ml-2 text-xs text-muted">empresa</span>}</> },
   { key: "cuit", label: "CUIT", cell: (r) => fmtCuit(r.cuit) },
   { key: "iva", label: "IVA", cell: (r) => (r.vat_condition ? IVA[String(r.vat_condition)] ?? String(r.vat_condition) : "—") },
   { key: "rubros", label: "Rubros", only: "supplier", cell: (r) => { const x = r.rubros as string[]; return x?.length ? x.join(", ") : dash(r.category_name); } },
@@ -56,7 +57,7 @@ export async function PartyPage({ kind, searchParams }: { kind: "customer" | "su
   return (
     <div className="space-y-5">
       <ListHeader title={isSup ? "Proveedores" : "Clientes"} total={error ? null : total}
-        subtitle={`Vista de solo lectura de los datos importados de Contagram. "A confirmar" marca lo que todavía falta completar${isSup ? "" : " (en clientes es normal: el archivo de origen casi no trae CUIT, email ni teléfono)"}.`} />
+        subtitle={`Datos importados de Contagram. Tocá un nombre para ver o editar la ficha. "A confirmar" marca lo que todavía falta completar${isSup ? "" : " (en clientes es normal: el archivo de origen casi no trae CUIT, email ni teléfono)"}.`} />
       <FilterPanel active={active} tableId={tableId} columns={cols.map(({ key, label, hidden }) => ({ key, label, hidden }))}>
         <TextF name="q" title="Búsqueda general" value={f.q} placeholder="Nombre, código o CUIT" />
         <TextF name="codigo" title="Código" value={f.codigo} placeholder={isSup ? "PRV-0001" : "CLI-00001"} />

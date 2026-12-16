@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { createClient } from "@/shared/lib/supabase/server";
 import type { PickerColumn } from "@/shared/ui/column-picker";
 import { FilterPanel, SelectF, TextF, unique } from "@/shared/ui/filter-kit";
@@ -15,7 +16,7 @@ const pct = (v: unknown) => (v === null || v === undefined ? "—" : `${Number(v
 
 const COLS: (PickerColumn & { cell: (r: Row) => React.ReactNode })[] = [
   { key: "codigo", label: "Código", cell: (r) => <span className="font-mono text-xs">{String(r.code)}</span> },
-  { key: "nombre", label: "Nombre", cell: (r) => <>{String(r.name)}{r.kind === "service" && <span className="ml-2 text-xs text-muted">servicio</span>}</> },
+  { key: "nombre", label: "Nombre", cell: (r) => <><Link href={`/productos/${r.variant_id}`} className="font-medium text-brand hover:underline">{String(r.name)}</Link>{r.kind === "service" && <span className="ml-2 text-xs text-muted">servicio</span>}</> },
   { key: "estado", label: "Estado", cell: (r) => STATUS[String(r.status)] ?? String(r.status) },
   { key: "proveedor", label: "Proveedor", cell: (r) => dash(r.supplier_name) },
   { key: "largo", label: "Largo", cell: (r) => unit(r.length_mm, "mm") },
@@ -76,7 +77,7 @@ export default async function ProductosPage({ searchParams }: { searchParams: Pr
   return (
     <div className="space-y-5">
       <ListHeader title="Productos" total={error ? null : count ?? 0}
-        subtitle="Vista de solo lectura de las variantes importadas de Contagram. Las medidas y el peso en blanco quedan “a confirmar”: no se inventaron. Los conflictos entre Contagram y logística están anotados en la importación y todavía no se resolvieron." />
+        subtitle="Variantes importadas de Contagram. Tocá un nombre para ver o editar la ficha. Las medidas y el peso en blanco quedan “a confirmar”: no se inventaron. Los conflictos entre Contagram y logística están anotados en la importación y todavía no se resolvieron." />
       <FilterPanel active={active} tableId="tabla-productos" columns={COLS.map(({ key, label, hidden }) => ({ key, label, hidden }))}>
         <TextF name="q" title="Búsqueda general" value={f.q} placeholder="Nombre, código o código de barras" />
         <TextF name="codigo" title="Código" value={f.codigo} placeholder="2024-0001" />

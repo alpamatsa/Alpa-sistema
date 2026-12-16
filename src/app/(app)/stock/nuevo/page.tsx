@@ -6,8 +6,8 @@ import { createClient } from "@/shared/lib/supabase/server";
 
 const inp = "field w-full font-normal";
 
-export default async function NuevoMovimiento({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
-  const { err } = await searchParams;
+export default async function NuevoMovimiento({ searchParams }: { searchParams: Promise<{ err?: string; codigo?: string; dep?: string }> }) {
+  const { err, codigo, dep } = await searchParams;
   const perms = await getMyPermissions();
   if (!(perms.has("stock.create") || perms.has("stock.adjust"))) notFound();
   const supabase = await createClient();
@@ -28,8 +28,8 @@ export default async function NuevoMovimiento({ searchParams }: { searchParams: 
             {perms.has("stock.adjust") && <option value="adjustment">Ajuste (cantidad con signo: + suma, − resta)</option>}
           </select></label>
         <label className="space-y-1.5 text-sm font-medium">Depósito
-          <select name="warehouse" className={inp}>{(whs ?? []).map((w) => <option key={w.id as string} value={w.id as string}>{w.name as string}</option>)}</select></label>
-        <label className="space-y-1.5 text-sm font-medium">Código del producto<input name="code" placeholder="Ej: 2024-1002" className={inp} /></label>
+          <select name="warehouse" defaultValue={dep} className={inp}>{(whs ?? []).map((w) => <option key={w.id as string} value={w.id as string}>{w.name as string}</option>)}</select></label>
+        <label className="space-y-1.5 text-sm font-medium">Código del producto<input name="code" defaultValue={codigo} placeholder="Ej: 2024-1002" className={inp} /></label>
         <label className="space-y-1.5 text-sm font-medium">Cantidad<input name="quantity" inputMode="decimal" className={inp} /></label>
         <label className="space-y-1.5 text-sm font-medium">Fecha<input type="date" name="date" defaultValue={today} className={inp} /></label>
         <label className="space-y-1.5 text-sm font-medium">Nota<input name="notes" className={inp} /></label>

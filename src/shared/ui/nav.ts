@@ -19,7 +19,7 @@ export const NAV_GROUPS: NavGroup[] = [
   ] },
   { label: "Productos y depósito", items: [
     { label: "Productos", href: "/productos", permission: "products.read", ready: true },
-    { label: "Stock", href: "/stock", permission: "stock.read", ready: false },
+    { label: "Stock", href: "/stock", permission: "stock.read", ready: true },
     { label: "Logística", href: "/logistica", permission: "logistics.read", ready: false },
   ] },
   { label: "Finanzas", items: [

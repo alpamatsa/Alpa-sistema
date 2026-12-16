@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { getMyPermissions } from "@/shared/lib/permissions";
 import { createClient } from "@/shared/lib/supabase/server";
 import type { PickerColumn } from "@/shared/ui/column-picker";
 import { FilterPanel, SelectF, TextF } from "@/shared/ui/filter-kit";
@@ -14,7 +16,7 @@ const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 const clip = (v: unknown) => <div className="max-w-sm truncate" title={String(v ?? "")}>{dash(v)}</div>;
 
 const COLS: (PickerColumn & { right?: boolean; cell: (r: Row) => React.ReactNode })[] = [
-  { key: "fecha", label: "Fecha", cell: (r) => date(r.expense_date) },
+  { key: "fecha", label: "Fecha", cell: (r) => <Link href={`/gastos/${r.id}`} className="text-brand-fg hover:underline">{date(r.expense_date)}</Link> },
   { key: "estado", label: "Estado", cell: (r) => <span className={`chip ${r.status === "pending" ? "!bg-amber-500/15 !text-amber-700 dark:!text-amber-300" : ""}`}>{STATUS[String(r.status)] ?? String(r.status)}</span> },
   { key: "categoria", label: "Categoría", cell: (r) => dash(r.category_name) },
   { key: "subcategoria", label: "Subcategoría", cell: (r) => dash(r.subcategory) },
@@ -50,6 +52,7 @@ export default async function GastosPage({ searchParams }: { searchParams: Promi
   const from = (page - 1) * PAGE_SIZE;
   const active = FIELDS.some((k) => f[k]);
   const supabase = await createClient();
+  const canCreate = (await getMyPermissions()).has("expenses.create");
 
   async function everything() {
     const rows: Row[] = [];
@@ -76,8 +79,12 @@ export default async function GastosPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
       <ListHeader title="Gastos" total={error ? null : count ?? 0}
-        subtitle="Gastos importados de Contagram (listado del 16-12-2026). Los montos figuran en pesos; el asterisco marca los de medios en dólares, con moneda sin confirmar. Los sueldos y gastos de empleados solo los ve quien tenga permiso." />
+        subtitle="Gastos importados de Contagram (listado del 16-12-2026). Tocá la fecha para ver o editar un gasto. Los montos figuran en pesos; el asterisco marca los de medios en dólares, con moneda sin confirmar. Los sueldos y gastos de empleados solo los ve quien tenga permiso." />
+        {canCreate && <Link href="/gastos/nuevo" className="btn-primary">Nuevo gasto</Link>}
+      </div>
 
       <div className="glass grid grid-cols-3 divide-line rounded-2xl sm:divide-x">
         {([["Cantidad de gastos", String(n), ""], ["Total", ars(total), "text-brand-fg"], ["Promedio", ars(n ? total / n : 0), ""]] as const).map(([k, v, c]) => (

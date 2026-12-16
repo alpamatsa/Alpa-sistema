@@ -80,7 +80,6 @@ export default async function GastosPage({ searchParams }: { searchParams: Promi
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="flex flex-wrap items-start justify-between gap-3">
       <ListHeader title="Gastos" total={error ? null : count ?? 0}
         subtitle="Gastos importados de Contagram (listado del 16-12-2026). Tocá la fecha para ver o editar un gasto. Los montos figuran en pesos; el asterisco marca los de medios en dólares, con moneda sin confirmar. Los sueldos y gastos de empleados solo los ve quien tenga permiso." />
         {canCreate && <Link href="/gastos/nuevo" className="btn-primary">Nuevo gasto</Link>}

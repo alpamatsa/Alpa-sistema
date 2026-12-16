@@ -9,7 +9,7 @@ export const NAV_GROUPS: NavGroup[] = [
   { label: "Comercial", items: [
     { label: "Clientes", href: "/clientes", permission: "customers.read", ready: true },
     { label: "Presupuestos", href: "/presupuestos", permission: "quotes.read", ready: true },
-    { label: "Ventas", href: "/ventas", permission: "sales.read", ready: false },
+    { label: "Ventas", href: "/ventas", permission: "sales.read", ready: true },
     { label: "Obras", href: "/obras", permission: "projects.read", ready: false },
   ] },
   { label: "Abastecimiento", items: [

@@ -8,7 +8,7 @@ export async function GET(req: Request) {
   if (q.length < 2) return NextResponse.json([]);
   const supabase = await createClient();
   const { data } = await supabase.from("v_product_list")
-    .select("variant_id,code,name,status,kind,vat_sale_rate,sale_unit,supplier_name")
+    .select("variant_id,code,name,status,kind,vat_sale_rate,vat_purchase_rate,sale_unit,supplier_name")
     .neq("status", "inactive").or(`name.ilike.%${q}%,code.ilike.%${q}%`).order("status").order("name").limit(15);
   return NextResponse.json(data ?? []);
 }

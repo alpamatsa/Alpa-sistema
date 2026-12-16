@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { updatePurchaseAction } from "@/modules/purchases/actions";
 import { getMyPermissions } from "@/shared/lib/permissions";
 import { createClient } from "@/shared/lib/supabase/server";
+import { PurchaseLinesField } from "@/shared/ui/purchase-lines";
 import { AmountRows } from "@/shared/ui/amount-rows";
 import { Area, Card, Check, Confirm, EditForm, Field, Pick } from "@/shared/ui/edit-form";
 
@@ -19,9 +20,10 @@ export default async function CompraFicha({ params }: { params: Promise<{ id: st
   if (!perms.has("purchases.read")) notFound();
   const canEdit = perms.has("purchases.update");
   const supabase = await createClient();
-  const [{ data: d }, { data: cats }] = await Promise.all([
+  const [{ data: d }, { data: cats }, { data: pl }] = await Promise.all([
     supabase.from("v_purchase_document_list").select("*").eq("id", id).maybeSingle(),
     supabase.from("party_categories").select("id,name").order("name"),
+    supabase.from("purchase_document_lines").select("id,variant_id,description,quantity,unit_cost,vat_rate,product_variants(code)").eq("document_id", id).is("deleted_at", null).order("line_no"),
   ]);
   if (!d) notFound();
   const sum = ["net_untaxed", "net_exempt", "net_taxed", "vat_2_5", "vat_5", "vat_10_5", "vat_21", "vat_27", "perc_vat", "perc_iibb", "other_taxes"].reduce((a, k) => a + Number(d[k] ?? 0), 0);
@@ -55,6 +57,16 @@ export default async function CompraFicha({ params }: { params: Promise<{ id: st
               </div>
             </details>
           </Card>
+          <section className="glass relative z-20 rounded-2xl p-5">
+            <h2 className="mb-3 text-base font-semibold">Productos</h2>
+            {d.products_text && <p className="mb-3 text-sm text-muted">Texto importado de Contagram: <span className="text-fg">{d.products_text}</span></p>}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <PurchaseLinesField initial={(pl ?? []).map((l, i) => ({ key: i + 1, variantId: l.variant_id as string | null,
+                code: ((l.product_variants as unknown as { code: string } | null)?.code) ?? "", description: l.description as string,
+                quantity: String(Number(l.quantity)), unitCost: String(Number(l.unit_cost)), vatRate: Number(l.vat_rate) }))} />
+            </div>
+            <p className="mt-3 text-xs text-muted">Los productos no cambian los importes del comprobante: esos se editan abajo.</p>
+          </section>
           <Card title="Moneda y tipo de cambio">
             <Pick name="currency_code" label="Moneda original" value={d.currency_code} options={[["ARS", "Pesos (ARS)"], ["USD", "Dólares (USD)"]]} />
             <Field name="exchange_rate" label="Tipo de cambio" value={d.exchange_rate} hint="Si es en dólares: BNA del día, editable." />

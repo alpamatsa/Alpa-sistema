@@ -60,8 +60,38 @@ export async function updatePurchaseAction(docId: string, _prev: FormState, fd: 
     category_id: v.category_id, products_text: v.products_text, payment_method_text: v.payment_method_text, internal_note: v.internal_note,
   };
   for (const k of AMOUNTS) update[k] = v[k];
+  // Renglones de producto (opcional: solo si el formulario los envia y cambiaron)
+  const lineSchema = z.array(z.object({
+    variant_id: z.string().uuid().nullable(), description: z.string().trim().min(1, "Cada renglón necesita una descripción.").max(300),
+    quantity: z.number().positive("La cantidad tiene que ser mayor a cero."), unit_cost: z.number().min(0, "El costo no puede ser negativo."),
+    vat_rate: z.number().refine((x) => [0, 2.5, 5, 10.5, 21, 27].includes(x), "IVA no válido."),
+  })).max(200);
+  let newLines: z.infer<typeof lineSchema> | null = null;
+  if (fd.has("lines")) {
+    try {
+      const pl = lineSchema.safeParse(JSON.parse(String(fd.get("lines"))));
+      if (!pl.success) return { error: pl.error.issues[0].message, ok: false };
+      newLines = pl.data;
+    } catch { return { error: "No se pudieron leer los productos.", ok: false }; }
+  }
   const { error } = await supabase.from("purchase_documents").update(update).eq("id", docId);
   if (error) return { error: `No se pudo guardar: ${error.message}`, ok: false };
+  if (newLines) {
+    const { data: old } = await supabase.from("purchase_document_lines").select("id,variant_id,description,quantity,unit_cost,vat_rate").eq("document_id", docId).is("deleted_at", null).order("line_no");
+    const same = (old ?? []).length === newLines.length && (old ?? []).every((o, i) => o.variant_id === newLines![i].variant_id && o.description === newLines![i].description &&
+      Number(o.quantity) === newLines![i].quantity && Number(o.unit_cost) === newLines![i].unit_cost && Number(o.vat_rate) === newLines![i].vat_rate);
+    if (!same) {
+      if (newLines.length) {
+        const { error: ei } = await supabase.from("purchase_document_lines").insert(newLines.map((l, i) => ({ ...l, document_id: docId, line_no: i + 1 + (old?.length ?? 0) })));
+        if (ei) return { error: `Se guardó el comprobante pero no los productos: ${ei.message}`, ok: false };
+      }
+      // Los renglones anteriores no se borran: se marcan como dados de baja.
+      if (old?.length) {
+        const { error: ed } = await supabase.from("purchase_document_lines").update({ deleted_at: new Date().toISOString() }).in("id", old.map((o) => o.id as string));
+        if (ed) return { error: `No se pudieron dar de baja los renglones anteriores: ${ed.message}`, ok: false };
+      }
+    }
+  }
   revalidatePath("/compras");
   return { error: null, ok: true };
 }

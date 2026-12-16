@@ -19,7 +19,9 @@ export async function proxy(request: NextRequest) {
     },
   );
 
-  const { data: { user } } = await supabase.auth.getUser();
+  // getClaims valida el token localmente (sin viaje al servidor de Auth) y refresca la sesion si hace falta
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims ?? null;
   const onLogin = request.nextUrl.pathname.startsWith("/login");
 
   if (!user && !onLogin) {

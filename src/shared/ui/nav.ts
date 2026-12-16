@@ -8,7 +8,7 @@ export const NAV: NavItem[] = [
   { label: "Obras", href: "/obras", permission: "projects.read", ready: false },
   { label: "Productos", href: "/productos", permission: "products.read", ready: true },
   { label: "Proveedores", href: "/proveedores", permission: "suppliers.read", ready: true },
-  { label: "Compras", href: "/compras", permission: "purchases.read", ready: false },
+  { label: "Compras", href: "/compras", permission: "purchases.read", ready: true },
   { label: "Stock", href: "/stock", permission: "stock.read", ready: false },
   { label: "Logística", href: "/logistica", permission: "logistics.read", ready: false },
   { label: "Facturas", href: "/facturas", permission: "invoices.read", ready: false },

@@ -35,12 +35,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="app-shell min-h-dvh">
       {/* Escritorio: panel de vidrio flotante */}
-      <aside className="glass sticky top-3 m-3 hidden h-[calc(100dvh-1.5rem)] flex-col justify-between rounded-3xl p-4 lg:flex">
-        <div className="space-y-6">
-          <div className="nav-head flex items-center justify-between pt-2"><Brand /><SidebarToggle /></div>
-          <SidebarNav permissions={permissions} />
-        </div>
-        <SidebarFooter />
+      <aside className="glass sticky top-3 m-3 hidden h-[calc(100dvh-1.5rem)] flex-col rounded-3xl p-4 lg:flex">
+        <div className="nav-head flex shrink-0 items-center justify-between pb-4 pt-2"><Brand /><SidebarToggle /></div>
+        <div className="nav-scroll min-h-0 flex-1 py-1"><SidebarNav permissions={permissions} /></div>
+        <div className="shrink-0 pt-1"><SidebarFooter /></div>
       </aside>
 
       {/* Celular y tablet: menu desplegable sin JavaScript */}

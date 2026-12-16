@@ -12,13 +12,9 @@ export function readPartyFilters(sp: Record<string, string | string[] | undefine
   return f;
 }
 
-/** Lista paginada de clientes o proveedores: una sola consulta a la vista v_party_list. */
-export async function listParties(kind: "customer" | "supplier", f: PartyFilters, page: number) {
-  const supabase = await createClient();
-  const from = (page - 1) * PAGE_SIZE;
-  let query = supabase.from("v_party_list").select("*", { count: "exact" })
-    .eq(kind === "customer" ? "is_customer" : "is_supplier", true)
-    .order("name").range(from, from + PAGE_SIZE - 1);
+/** Filtros de clientes/proveedores (los comparte la lista y la exportación a Excel). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function applyPartyFilters(query: any, kind: "customer" | "supplier", f: PartyFilters) {
   if (f.q) query = query.or(`name.ilike.%${f.q}%,customer_code.ilike.%${f.q}%,supplier_code.ilike.%${f.q}%,cuit.ilike.%${f.q}%`);
   if (f.codigo) query = query.ilike(kind === "customer" ? "customer_code" : "supplier_code", `%${f.codigo}%`);
   if (f.cuit) query = query.ilike("cuit", `%${f.cuit}%`);
@@ -31,6 +27,17 @@ export async function listParties(kind: "customer" | "supplier", f: PartyFilters
   else if (f.falta) query = query.contains("missing", [f.falta]);
   if (f.rubro) query = query.contains("rubros", [f.rubro]);
   if (f.cat) query = query.eq("category_name", f.cat);
+  return query;
+}
+
+/** Lista paginada de clientes o proveedores: una sola consulta a la vista v_party_list. */
+export async function listParties(kind: "customer" | "supplier", f: PartyFilters, page: number) {
+  const supabase = await createClient();
+  const from = (page - 1) * PAGE_SIZE;
+  let query = supabase.from("v_party_list").select("*", { count: "exact" })
+    .eq(kind === "customer" ? "is_customer" : "is_supplier", true)
+    .order("name").range(from, from + PAGE_SIZE - 1);
+  query = applyPartyFilters(query, kind, f);
   const { data, count, error } = await query;
   if (error) return { error: error.message, rows: [] as PartyRow[], total: 0 };
   return { error: null, rows: (data ?? []) as PartyRow[], total: count ?? 0 };

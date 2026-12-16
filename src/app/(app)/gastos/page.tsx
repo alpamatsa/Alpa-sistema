@@ -97,7 +97,7 @@ export default async function GastosPage({ searchParams }: { searchParams: Promi
         </div>
       )}
 
-      <FilterPanel active={active} tableId="tabla-gastos" columns={COLS.map(({ key, label, hidden }) => ({ key, label, hidden }))}>
+      <FilterPanel exportList="gastos" active={active} tableId="tabla-gastos" columns={COLS.map(({ key, label, hidden }) => ({ key, label, hidden }))}>
         <TextF name="q" title="Búsqueda en descripción" value={f.q} placeholder="Contiene…" />
         <SelectF name="cat" title="Categoría" value={f.cat} options={(cats ?? []).map((c) => c.name as string)} />
         <TextF name="sub" title="Subcategoría" value={f.sub} placeholder="Contiene…" />

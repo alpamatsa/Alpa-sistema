@@ -142,7 +142,7 @@ export default async function PresupuestosPage({ searchParams }: { searchParams:
         ))}
       </div>
 
-      <FilterPanel active={active} tableId="tabla-presupuestos" columns={COLS.map(({ key, label, hidden }) => ({ key, label, hidden }))}>
+      <FilterPanel exportList="presupuestos" active={active} tableId="tabla-presupuestos" columns={COLS.map(({ key, label, hidden }) => ({ key, label, hidden }))}>
         <TextF name="q" title="Búsqueda general" value={f.q} placeholder="Cliente o notas" />
         <TextF name="num" title="N° de presupuesto" value={f.num} placeholder="8022" />
         <TextF name="cli" title="Cliente" value={f.cli} placeholder="Nombre" />

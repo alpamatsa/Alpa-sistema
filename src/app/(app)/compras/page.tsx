@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getMyPermissions } from "@/shared/lib/permissions";
 import { createClient } from "@/shared/lib/supabase/server";
+import { ExportPanel } from "@/shared/ui/export-panel";
 import { ColumnPicker, type PickerColumn } from "@/shared/ui/column-picker";
 import { ErrorBox, ListHeader, PAGE_SIZE, Pagination, TableShell, cleanQuery, pageFrom, td, th } from "@/shared/ui/list-kit";
 
@@ -135,7 +136,8 @@ export default async function ComprasPage({ searchParams }: { searchParams: Prom
 
       {/* Filtros */}
       <div className="relative">
-      <div className="absolute right-0 top-0 z-10">
+      <div className="absolute right-0 top-0 z-10 flex gap-2">
+        <ExportPanel list="compras" dateLabel="Fecha de emisión" />
         <ColumnPicker tableId="tabla-compras" columns={COLS.map(({ key, label: l, hidden }) => ({ key, label: l, hidden }))} />
       </div>
       <details open={active}>

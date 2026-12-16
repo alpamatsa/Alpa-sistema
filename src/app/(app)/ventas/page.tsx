@@ -76,7 +76,7 @@ export default async function VentasPage({ searchParams }: { searchParams: Promi
         ))}
       </div>
 
-      <FilterPanel active={active} tableId="tabla-ventas" columns={COLS.map(({ key, label, hidden }) => ({ key, label, hidden }))}>
+      <FilterPanel exportList="ventas" active={active} tableId="tabla-ventas" columns={COLS.map(({ key, label, hidden }) => ({ key, label, hidden }))}>
         <TextF name="num" title="N° de venta" value={f.num} placeholder="1103" />
         <TextF name="cli" title="Cliente" value={f.cli} placeholder="Nombre" />
         <SelectF name="vinc" title="Cliente vinculado" value={f.vinc} options={[["si", "Con cliente del sistema"], ["no", "Sin vincular"]]} />

@@ -78,7 +78,7 @@ export default async function ProductosPage({ searchParams }: { searchParams: Pr
     <div className="space-y-5">
       <ListHeader title="Productos" total={error ? null : count ?? 0}
         subtitle="Variantes importadas de Contagram. Tocá un nombre para ver o editar la ficha. Las medidas y el peso en blanco quedan “a confirmar”: no se inventaron. Los conflictos entre Contagram y logística están anotados en la importación y todavía no se resolvieron." />
-      <FilterPanel active={active} tableId="tabla-productos" columns={COLS.map(({ key, label, hidden }) => ({ key, label, hidden }))}>
+      <FilterPanel exportList="productos" active={active} tableId="tabla-productos" columns={COLS.map(({ key, label, hidden }) => ({ key, label, hidden }))}>
         <TextF name="q" title="Búsqueda general" value={f.q} placeholder="Nombre, código o código de barras" />
         <TextF name="codigo" title="Código" value={f.codigo} placeholder="2024-0001" />
         <SelectF name="estado" title="Estado" value={f.estado} options={Object.entries(STATUS)} />

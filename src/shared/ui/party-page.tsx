@@ -63,7 +63,7 @@ export async function PartyPage({ kind, searchParams }: { kind: "customer" | "su
         subtitle={`Datos importados de Contagram. Tocá un nombre para ver o editar la ficha. "A confirmar" marca lo que todavía falta completar${isSup ? "" : " (en clientes es normal: el archivo de origen casi no trae CUIT, email ni teléfono)"}.`} />
         {canCreate && <Link href={isSup ? "/proveedores/nuevo" : "/clientes/nuevo"} className="btn-primary">{isSup ? "Nuevo proveedor" : "Nuevo cliente"}</Link>}
       </div>
-      <FilterPanel active={active} tableId={tableId} columns={cols.map(({ key, label, hidden }) => ({ key, label, hidden }))}>
+      <FilterPanel exportList={isSup ? "proveedores" : "clientes"} active={active} tableId={tableId} columns={cols.map(({ key, label, hidden }) => ({ key, label, hidden }))}>
         <TextF name="q" title="Búsqueda general" value={f.q} placeholder="Nombre, código o CUIT" />
         <TextF name="codigo" title="Código" value={f.codigo} placeholder={isSup ? "PRV-0001" : "CLI-00001"} />
         <TextF name="cuit" title="CUIT" value={f.cuit} placeholder="Solo números" />

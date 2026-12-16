@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { ExportPanel } from "@/shared/ui/export-panel";
 import { ColumnPicker, type PickerColumn } from "@/shared/ui/column-picker";
 
+const EXPORT_DATE: Record<string, string> = { clientes: "Fecha de alta", proveedores: "Fecha de alta", productos: "Fecha de alta", presupuestos: "Fecha de emisión", ventas: "Fecha de la venta", compras: "Fecha de emisión", gastos: "Fecha del gasto" };
 const label = "block space-y-1.5 text-sm font-medium";
 
 export function TextF({ name, title, value, placeholder, type = "text" }: { name: string; title: string; value: string; placeholder?: string; type?: string }) {
@@ -19,10 +21,13 @@ export function SelectF({ name, title, value, options, all = "Todos" }: { name: 
 }
 
 /** Panel "Filtros" plegable (queda abierto si hay filtros activos) + selector de columnas a la derecha. */
-export function FilterPanel({ active, tableId, columns, children }: { active: boolean; tableId: string; columns: PickerColumn[]; children: React.ReactNode }) {
+export function FilterPanel({ active, tableId, columns, exportList, children }: { active: boolean; tableId: string; columns: PickerColumn[]; exportList?: string; children: React.ReactNode }) {
   return (
     <div className="relative">
-      <div className="absolute right-0 top-0 z-10"><ColumnPicker tableId={tableId} columns={columns} /></div>
+      <div className="absolute right-0 top-0 z-10 flex gap-2">
+        {exportList && <ExportPanel list={exportList} dateLabel={EXPORT_DATE[exportList] ?? "Fecha"} />}
+        <ColumnPicker tableId={tableId} columns={columns} />
+      </div>
       <details open={active}>
         <summary className="btn-primary cursor-pointer list-none">Filtros{active && " (activos)"}</summary>
         <form method="get" className="glass mt-3 rounded-2xl p-5">

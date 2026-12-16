@@ -12,6 +12,7 @@ const P: Record<string, React.ReactNode> = {
   logistica: <><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z" /><circle cx="12" cy="10" r="2.5" /></>,
   presupuestos: <path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5" />,
   facturas: <path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7" />,
+  gastos: <path d="M4 5h16v14H4zM4 9.5h16M8 15h3" />,
   finanzas: <><circle cx="12" cy="12" r="9" /><path d="M12 7v10M15 9.5c0-1.2-1.3-2-3-2s-3 .8-3 2 1.3 1.8 3 2.2 3 1 3 2.2-1.3 2-3 2-3-.8-3-2" /></>,
   importaciones: <path d="M12 15V3M7 8l5-5 5 5M4 15v5h16v-5" />,
   panel: <path d="M3 4.5h18v15H3zM9 4.5v15" />,

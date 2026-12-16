@@ -23,6 +23,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { label: "Logística", href: "/logistica", permission: "logistics.read", ready: false },
   ] },
   { label: "Finanzas", items: [
+    { label: "Gastos", href: "/gastos", permission: "expenses.read", ready: true },
     { label: "Facturas", href: "/facturas", permission: "invoices.read", ready: false },
     { label: "Finanzas", href: "/finanzas", permission: "finance.read", ready: false },
   ] },

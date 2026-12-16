@@ -1,13 +1,15 @@
 import { logout } from "@/modules/auth/actions";
 import { getMyPermissions } from "@/shared/lib/permissions";
 import { SidebarNav } from "@/shared/ui/sidebar-nav";
+import { SidebarToggle } from "@/shared/ui/sidebar-toggle";
+import { Icon } from "@/shared/ui/icons";
 import { ThemeToggle } from "@/shared/ui/theme-toggle";
 
 function Brand() {
   return (
     <div className="flex items-center gap-2.5 px-3.5">
       <span className="brand-gradient h-6 w-1.5 rounded-full" aria-hidden />
-      <span className="text-xl font-bold tracking-tight">ALPA</span>
+      <span className="nav-label text-xl font-bold tracking-tight">ALPA</span>
     </div>
   );
 }
@@ -18,8 +20,9 @@ function SidebarFooter() {
       <ThemeToggle />
       <form action={logout}>
         <button type="submit"
-          className="w-full rounded-xl px-3.5 py-2 text-left text-sm text-fg/70 transition-colors hover:bg-brand/[0.08] hover:text-fg">
-          Cerrar sesión
+          title="Cerrar sesión"
+          className="nav-item flex w-full items-center gap-3 rounded-xl px-3.5 py-2 text-left text-sm text-fg/70 transition-colors hover:bg-brand/[0.08] hover:text-fg">
+          <Icon name="salir" /><span className="nav-label">Cerrar sesión</span>
         </button>
       </form>
     </div>
@@ -30,10 +33,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const permissions = [...(await getMyPermissions())];
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_1fr] lg:gap-2">
+    <div className="app-shell min-h-dvh">
       {/* Escritorio: panel de vidrio flotante */}
       <aside className="glass sticky top-3 m-3 hidden h-[calc(100dvh-1.5rem)] flex-col justify-between rounded-3xl p-4 lg:flex">
-        <div className="space-y-7 overflow-y-auto"><div className="pt-2"><Brand /></div><SidebarNav permissions={permissions} /></div>
+        <div className="space-y-6">
+          <div className="nav-head flex items-center justify-between pt-2"><Brand /><SidebarToggle /></div>
+          <SidebarNav permissions={permissions} />
+        </div>
         <SidebarFooter />
       </aside>
 

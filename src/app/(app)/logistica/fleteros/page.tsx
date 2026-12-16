@@ -24,7 +24,7 @@ export default async function FleterosPage() {
         <Link href="/logistica" className="text-sm text-muted hover:underline">Logística</Link>
       </header>
       <ListHeader title="Fleteros y tarifas" total={error ? null : (cs ?? []).length}
-        subtitle="Datos cargados desde tu planilla. Lo marcado “a validar” o “incompleto” todavía necesita confirmación." />
+        subtitle="Solo lectura. Las tarifas que usa el planificador son las del Apps Script; acá se ven como referencia. Lo marcado “a validar” o “incompleto” todavía necesita confirmación." />
       {error ? <ErrorBox message={error.message} /> : (
         <div className="space-y-4">
           {(cs ?? []).map((c) => {

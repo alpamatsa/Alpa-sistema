@@ -22,6 +22,11 @@ export default async function PlanificacionesPage({ searchParams }: { searchPara
       <header><Link href="/logistica" className="text-sm text-muted hover:underline">Logística</Link></header>
       <ListHeader title="Planificaciones de envío" total={error ? null : (data ?? []).length}
         subtitle="Cada planificación junta los pedidos que se coordinan para un mismo envío. Agregás ventas y el sistema calcula las unidades, el largo y el peso." />
+      <p className="flex flex-wrap gap-4 text-sm text-muted">
+        Ajustes:
+        <Link href="/logistica/materiales" className="text-brand-fg underline">Materiales (peso y largo)</Link>
+        <Link href="/logistica/conexion" className="text-brand-fg underline">Conexión con el Apps Script</Link>
+      </p>
       {err && <p role="alert" className="text-sm text-danger">{err}</p>}
       {perms.has("logistics.create") && (
         <form action={createPlanAction} className="glass flex flex-wrap items-end gap-3 rounded-2xl p-4">

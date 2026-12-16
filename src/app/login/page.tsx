@@ -12,7 +12,10 @@ export default function LoginPage() {
         <div className="brand-gradient h-1.5" aria-hidden />
         <form action={action} className="space-y-5 p-8">
           <div>
-            <span className="text-3xl font-bold tracking-tight">ALPA</span>
+            <div className="flex items-center gap-3">
+              <img src="/logo-alpa.png" alt="" width={40} height={37} className="h-10 w-auto dark:invert" />
+              <span className="text-3xl font-bold tracking-tight">ALPA</span>
+            </div>
             <p className="mt-2 text-sm text-muted">Ingresá con tu cuenta para ver ventas, obras, compras y stock.</p>
           </div>
 

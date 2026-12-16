@@ -10,9 +10,9 @@ const config: Config = {
     extend: {
       colors: {
         bg: token("bg"),
-        surface: token("surface"),
+        surface: "var(--surface-c)",
         raised: token("raised"),
-        line: token("line"),
+        line: "var(--line-c)",
         fg: token("fg"),
         muted: token("muted"),
         brand: token("brand"),

@@ -27,7 +27,7 @@ export default async function ComprasPage({ searchParams }: { searchParams: Prom
       <ListHeader title="Compras" total={error ? null : count ?? 0}
         subtitle="Historial importado de Contagram, solo lectura. Los importes figuran en pesos: el archivo de origen no indica la moneda original (dólares u otra), por eso se marcan con un asterisco. Los comprobantes internos (sin factura) solo los ve quien tenga permiso." />
       <SearchBox q={q} placeholder="Buscar por proveedor, producto o número…" extra={
-        <select name="tipo" defaultValue={tipo} aria-label="Tipo" className="rounded-md border border-line bg-bg px-2 py-2 text-sm">
+        <select name="tipo" defaultValue={tipo} aria-label="Tipo" className="field py-2">
           <option value="">Todos</option>
           {Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>} />

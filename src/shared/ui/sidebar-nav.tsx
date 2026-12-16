@@ -1,25 +1,32 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { NAV } from "@/shared/ui/nav";
 
-/** Lista de navegacion filtrada por los permisos del usuario. */
-export function SidebarNav({ permissions }: { permissions: Set<string> }) {
-  const items = NAV.filter((i) => permissions.has(i.permission));
+/** Lista de navegacion filtrada por los permisos del usuario; marca la seccion activa. */
+export function SidebarNav({ permissions }: { permissions: string[] }) {
+  const pathname = usePathname();
+  const has = new Set(permissions);
+  const items = NAV.filter((i) => has.has(i.permission));
   return (
-    <nav aria-label="Principal" className="flex flex-col gap-0.5">
-      {items.map((i) =>
-        i.ready ? (
-          <Link key={i.href} href={i.href}
-            className="rounded-md px-3 py-2 text-sm font-medium text-white hover:bg-white/10">
+    <nav aria-label="Principal" className="flex flex-col gap-1">
+      {items.map((i) => {
+        const active = i.href === "/" ? pathname === "/" : pathname.startsWith(i.href);
+        return i.ready ? (
+          <Link key={i.href} href={i.href} aria-current={active ? "page" : undefined}
+            className={`rounded-xl px-3.5 py-2 text-sm transition-colors ${active
+              ? "bg-brand/15 font-semibold text-brand-fg shadow-[inset_0_1px_0_var(--glass-hl)]"
+              : "font-medium text-fg/75 hover:bg-brand/[0.08] hover:text-fg"}`}>
             {i.label}
           </Link>
         ) : (
-          <span key={i.href} aria-disabled="true"
-            className="flex items-center justify-between rounded-md px-3 py-2 text-sm text-white/35">
+          <span key={i.href} aria-disabled="true" className="flex items-center justify-between rounded-xl px-3.5 py-2 text-sm text-muted/60">
             {i.label}
-            <span className="text-xs">Próximamente</span>
+            <span className="text-[0.7rem]">Próximamente</span>
           </span>
-        ),
-      )}
+        );
+      })}
     </nav>
   );
 }

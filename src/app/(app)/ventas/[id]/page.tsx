@@ -34,6 +34,7 @@ export default async function VentaPage({ params }: { params: Promise<{ id: stri
         <Link href="/ventas" className="text-sm text-muted hover:underline">Ventas</Link>
         <h1 className="text-[1.75rem] font-semibold leading-tight tracking-tight">Venta {String(r.number).padStart(8, "0")}</h1>
         <p className="text-sm text-muted">{date(r.sale_date)} · {r.customer_name}{!r.customer_id && " (sin vincular a un cliente)"}</p>
+        {perms.has("sales.update") && <Link href={`/ventas/${id}/editar`} className="btn-primary mt-2 inline-flex">Editar venta</Link>}
       </header>
 
       <section className="glass rounded-2xl p-5">

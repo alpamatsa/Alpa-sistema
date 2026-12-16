@@ -15,7 +15,7 @@ const balance = (r: Row) => Math.max(Number(r.total ?? 0) - Number(r.legacy_paid
 /** Columnas de la tabla: clave, titulo, si se oculta de entrada, alineacion y como se dibuja. */
 const COLS: (PickerColumn & { right?: boolean; cell: (r: Row) => React.ReactNode })[] = [
   { key: "estado", label: "Estado", cell: (r) => r.legacy_status ? <span className={`chip ${r.legacy_status === "Vencido" ? "!bg-danger/15 !text-danger" : ""}`}>{String(r.legacy_status)}</span> : "—" },
-  { key: "id", label: "Id", cell: (r) => <span className="font-mono text-xs">{String(r.code)}</span> },
+  { key: "id", label: "Id", cell: (r) => <Link href={`/compras/${r.id}`} className="font-mono text-xs text-brand hover:underline">{String(r.code)}</Link> },
   { key: "emision", label: "Emisión", cell: (r) => date(r.issue_date) },
   { key: "venc", label: "Vencimiento", cell: (r) => date(r.due_date) },
   { key: "prov", label: "Proveedor", cell: (r) => r.supplier_name },
@@ -118,7 +118,7 @@ export default async function ComprasPage({ searchParams }: { searchParams: Prom
   return (
     <div className="space-y-5">
       <ListHeader title="Compras" total={error ? null : count ?? 0}
-        subtitle="Historial importado de Contagram, solo lectura. Los importes figuran en pesos: el archivo de origen no indica la moneda original, por eso se marcan con un asterisco. Los comprobantes internos (sin factura) solo los ve quien tenga permiso." />
+        subtitle="Historial importado de Contagram. Tocá el Id para ver o editar el comprobante. Los importes figuran en pesos: el archivo de origen no indica la moneda original, por eso se marcan con un asterisco. Los comprobantes internos (sin factura) solo los ve quien tenga permiso." />
 
       {/* Resumen del conjunto filtrado */}
       <div className="glass grid grid-cols-2 divide-line rounded-2xl sm:grid-cols-5 sm:divide-x">

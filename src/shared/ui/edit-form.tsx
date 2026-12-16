@@ -49,3 +49,7 @@ export function Check({ name, label, checked }: { name: string; label: string; c
 export function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return <section className="glass rounded-2xl p-5"><h2 className="mb-3 text-base font-semibold">{title}</h2><div className="grid gap-4 sm:grid-cols-2">{children}</div></section>;
 }
+
+export function Confirm({ name, label }: { name: string; label: string }) {
+  return <label className="flex items-start gap-2 rounded-xl border border-line p-3 text-sm sm:col-span-2"><input type="checkbox" name={name} className="mt-0.5 h-4 w-4" /><span>{label}</span></label>;
+}

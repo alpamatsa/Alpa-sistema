@@ -42,7 +42,7 @@ export function QuoteForm({ defaults, categories }: { defaults: Defaults; catego
     <form action={action} className="space-y-5">
       <input type="hidden" name="payload" value={payload} />
 
-      <section className="glass space-y-4 rounded-2xl p-5">
+      <section className="glass relative z-30 space-y-4 rounded-2xl p-5">
         <h2 className="text-base font-semibold">Cliente</h2>
         {customer ? (
           <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-line p-3 text-sm">
@@ -69,7 +69,7 @@ export function QuoteForm({ defaults, categories }: { defaults: Defaults; catego
         </div>
       </section>
 
-      <section className="glass rounded-2xl p-5">
+      <section className="glass relative z-20 rounded-2xl p-5">
         <h2 className="mb-3 text-base font-semibold">Productos</h2>
         <div className="space-y-3">
           {lines.map((l, i) => {

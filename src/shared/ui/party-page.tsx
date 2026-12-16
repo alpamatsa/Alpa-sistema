@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getMyPermissions } from "@/shared/lib/permissions";
 import { PARTY_FILTERS, listParties, partyOptions, readPartyFilters, type PartyRow } from "@/shared/lib/party-list";
 import type { PickerColumn } from "@/shared/ui/column-picker";
 import { FilterPanel, SelectF, TextF } from "@/shared/ui/filter-kit";
@@ -49,6 +50,7 @@ export async function PartyPage({ kind, searchParams }: { kind: "customer" | "su
   const f = readPartyFilters(searchParams);
   const page = pageFrom(searchParams.page);
   const isSup = kind === "supplier";
+  const canCreate = (await getMyPermissions()).has(isSup ? "suppliers.create" : "customers.create");
   const [{ rows, total, error }, opt] = await Promise.all([listParties(kind, f, page), partyOptions(kind)]);
   const cols = COLS.filter((c) => !c.only || c.only === kind);
   const active = PARTY_FILTERS.some((k) => f[k]);
@@ -56,8 +58,11 @@ export async function PartyPage({ kind, searchParams }: { kind: "customer" | "su
 
   return (
     <div className="space-y-5">
-      <ListHeader title={isSup ? "Proveedores" : "Clientes"} total={error ? null : total}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <ListHeader title={isSup ? "Proveedores" : "Clientes"} total={error ? null : total}
         subtitle={`Datos importados de Contagram. Tocá un nombre para ver o editar la ficha. "A confirmar" marca lo que todavía falta completar${isSup ? "" : " (en clientes es normal: el archivo de origen casi no trae CUIT, email ni teléfono)"}.`} />
+        {canCreate && <Link href={isSup ? "/proveedores/nuevo" : "/clientes/nuevo"} className="btn-primary">{isSup ? "Nuevo proveedor" : "Nuevo cliente"}</Link>}
+      </div>
       <FilterPanel active={active} tableId={tableId} columns={cols.map(({ key, label, hidden }) => ({ key, label, hidden }))}>
         <TextF name="q" title="Búsqueda general" value={f.q} placeholder="Nombre, código o CUIT" />
         <TextF name="codigo" title="Código" value={f.codigo} placeholder={isSup ? "PRV-0001" : "CLI-00001"} />

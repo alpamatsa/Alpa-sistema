@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getMyPermissions } from "@/shared/lib/permissions";
 import { createClient } from "@/shared/lib/supabase/server";
 import { FilterPanel, SelectF, TextF } from "@/shared/ui/filter-kit";
 import type { PickerColumn } from "@/shared/ui/column-picker";
@@ -36,6 +37,7 @@ function applyFilters(query: any, f: Filters) {
 
 export default async function VentasPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
+  const canCreate = (await getMyPermissions()).has("sales.create");
   const f = Object.fromEntries(FIELDS.map((k) => [k, cleanQuery(sp[k])])) as Filters;
   if (f.vinc !== "si" && f.vinc !== "no") f.vinc = "";
   const page = pageFrom(sp.page);
@@ -62,8 +64,11 @@ export default async function VentasPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="space-y-5">
-      <ListHeader title="Ventas" total={error ? null : count ?? 0}
-        subtitle="Ventas de 2026 importadas de Contagram (informe del 16-12-2026, Id 855 a 1103). Las anteriores todavía no están cargadas. Importes en pesos." />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <ListHeader title="Ventas" total={error ? null : count ?? 0}
+        subtitle="Ventas de 2026 importadas de Contagram (informe del 16-12-2026, Id 855 a 1103) más las nuevas, que numeran desde 100001. Las anteriores a 2026 todavía no están cargadas. Importes en pesos." />
+        {canCreate && <Link href="/ventas/nueva" className="btn-primary">Nueva venta</Link>}
+      </div>
 
       <div className="glass grid grid-cols-3 divide-line rounded-2xl sm:divide-x">
         {([["Cantidad de ventas", String(sum.n), ""], ["Neto", ars(sum.net), ""], ["Total con IVA", ars(sum.total), "text-brand-fg"]] as const).map(([k, v, c]) => (

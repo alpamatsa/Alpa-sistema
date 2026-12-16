@@ -4,8 +4,8 @@ import { useActionState } from "react";
 
 export type FormState = { error: string | null; ok: boolean };
 
-export function EditForm({ action, children, backHref }: {
-  action: (prev: FormState, fd: FormData) => Promise<FormState>; children: React.ReactNode; backHref: string;
+export function EditForm({ action, children, backHref, submitLabel = "Guardar cambios" }: {
+  action: (prev: FormState, fd: FormData) => Promise<FormState>; children: React.ReactNode; backHref: string; submitLabel?: string;
 }) {
   const [state, run, pending] = useActionState(action, { error: null, ok: false });
   return (
@@ -15,7 +15,7 @@ export function EditForm({ action, children, backHref }: {
       {state.ok && !state.error && <p role="status" className="text-sm text-emerald-600 dark:text-emerald-400">Cambios guardados.</p>}
       <div className="flex justify-end gap-3">
         <a href={backHref} className="btn-ghost">Volver a la lista</a>
-        <button type="submit" disabled={pending} className="btn-primary">{pending ? "Guardando…" : "Guardar cambios"}</button>
+        <button type="submit" disabled={pending} className="btn-primary">{pending ? "Guardando…" : submitLabel}</button>
       </div>
     </form>
   );

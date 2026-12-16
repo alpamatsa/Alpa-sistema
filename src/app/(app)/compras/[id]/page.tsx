@@ -63,7 +63,7 @@ export default async function CompraFicha({ params }: { params: Promise<{ id: st
             <div className="grid gap-4 sm:grid-cols-2">
               <PurchaseLinesField initial={(pl ?? []).map((l, i) => ({ key: i + 1, variantId: l.variant_id as string | null,
                 code: ((l.product_variants as unknown as { code: string } | null)?.code) ?? "", description: l.description as string,
-                quantity: String(Number(l.quantity)), unitCost: String(Number(l.unit_cost)), vatRate: Number(l.vat_rate) }))} />
+                quantity: String(Number(l.quantity)), unitCost: String(Number(l.unit_cost)), discountPct: "0", vatRate: Number(l.vat_rate) }))} />
             </div>
             <p className="mt-3 text-xs text-muted">Los productos no cambian los importes del comprobante: esos se editan abajo.</p>
           </section>

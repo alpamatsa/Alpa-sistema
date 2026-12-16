@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getMyPermissions } from "@/shared/lib/permissions";
 import { createClient } from "@/shared/lib/supabase/server";
 import { ColumnPicker, type PickerColumn } from "@/shared/ui/column-picker";
 import { ErrorBox, ListHeader, PAGE_SIZE, Pagination, TableShell, cleanQuery, pageFrom, td, th } from "@/shared/ui/list-kit";
@@ -73,6 +74,7 @@ const unique = (a: (string | null)[]) => [...new Set(a.filter((x): x is string =
 
 export default async function ComprasPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
+  const canCreate = (await getMyPermissions()).has("purchases.create");
   const f = Object.fromEntries(FIELDS.map((k) => [k, cleanQuery(sp[k])])) as Filters;
   if (f.tipo !== "fiscal" && f.tipo !== "internal") f.tipo = "";
   const page = pageFrom(sp.page);
@@ -117,8 +119,11 @@ export default async function ComprasPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="space-y-5">
-      <ListHeader title="Compras" total={error ? null : count ?? 0}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <ListHeader title="Compras" total={error ? null : count ?? 0}
         subtitle="Historial importado de Contagram. Tocá el Id para ver o editar el comprobante. Los importes figuran en pesos: el archivo de origen no indica la moneda original, por eso se marcan con un asterisco. Los comprobantes internos (sin factura) solo los ve quien tenga permiso." />
+        {canCreate && <Link href="/compras/nueva" className="btn-primary">Nueva compra</Link>}
+      </div>
 
       {/* Resumen del conjunto filtrado */}
       <div className="glass grid grid-cols-2 divide-line rounded-2xl sm:grid-cols-5 sm:divide-x">

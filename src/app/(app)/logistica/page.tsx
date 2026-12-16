@@ -17,6 +17,7 @@ export default async function LogisticaPage() {
   ]);
   const err = c.error ?? a.error ?? m.error ?? mi.error ?? mc.error;
   const cards: { href: string; title: string; text: string; n: number | null }[] = [
+    { href: "/logistica/planificaciones", title: "Planificaciones de envío", text: "Juntá ventas en una planificación y calculá unidades, largo y peso de cada pedido.", n: null },
     { href: "/logistica/fleteros", title: "Fleteros y tarifas", text: "Capacidad, caja, modalidad de cobro y tarifas vigentes de cada fletero.", n: c.count },
     { href: "/logistica/direcciones", title: "Direcciones", text: "Oficina, depósitos y proveedores con sus horarios y ubicación.", n: a.count },
     { href: "/logistica/materiales", title: "Materiales", text: "Peso, largo y unidad de flete de cada material, vinculados a los productos.", n: m.count },

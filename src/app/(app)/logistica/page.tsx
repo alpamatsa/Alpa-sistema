@@ -18,9 +18,12 @@ export default async function LogisticaPage() {
   const err = c.error ?? a.error ?? m.error ?? mi.error ?? mc.error;
   const cards: { href: string; title: string; text: string; n: number | null }[] = [
     { href: "/logistica/planificaciones", title: "Planificaciones de envío", text: "Juntá ventas en una planificación y calculá unidades, largo y peso de cada pedido.", n: null },
+    { href: "/logistica/viajes", title: "Viajes", text: "Viajes planificados y terminados que llegan desde el Apps Script, con costo y resultado.", n: null },
+    { href: "/logistica/dashboard", title: "Dashboard de envíos", text: "Ganancias y pérdidas de los envíos por mes y por fletero, y estimado vs. real.", n: null },
     { href: "/logistica/fleteros", title: "Fleteros y tarifas", text: "Capacidad, caja, modalidad de cobro y tarifas vigentes de cada fletero.", n: c.count },
     { href: "/logistica/direcciones", title: "Direcciones", text: "Oficina, depósitos y proveedores con sus horarios y ubicación.", n: a.count },
     { href: "/logistica/materiales", title: "Materiales", text: "Peso, largo y unidad de flete de cada material, vinculados a los productos.", n: m.count },
+    { href: "/logistica/conexion", title: "Conexión con el Apps Script", text: "Códigos de acceso para que el Apps Script lea pedidos y envíe viajes.", n: null },
     { href: "/logistica/configuracion", title: "Configuración", text: "Tiempos de carga y descarga, jornada máxima, redondeo de horas y otros parámetros del planificador.", n: null },
   ];
   return (

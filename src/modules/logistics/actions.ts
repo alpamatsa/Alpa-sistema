@@ -124,3 +124,19 @@ export async function setPlanStatusAction(planId: string, status: "EN_CARGA" | "
   revalidatePath(`/logistica/planificaciones/${planId}`);
   redirect(planUrl(planId));
 }
+
+export async function createTokenAction(_prev: { error: string | null; token: string | null }, fd: FormData): Promise<{ error: string | null; token: string | null }> {
+  const name = String(fd.get("name") ?? "").trim().slice(0, 80);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("create_api_token", { p_name: name });
+  if (error) return { error: error.message.slice(0, 200), token: null };
+  revalidatePath("/logistica/conexion");
+  return { error: null, token: data as string };
+}
+
+export async function revokeTokenAction(id: string): Promise<void> {
+  const supabase = await createClient();
+  await supabase.rpc("revoke_api_token", { p_id: id });
+  revalidatePath("/logistica/conexion");
+  redirect("/logistica/conexion");
+}

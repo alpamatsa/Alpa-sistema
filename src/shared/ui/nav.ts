@@ -28,6 +28,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { label: "Finanzas", href: "/finanzas", permission: "finance.read", ready: false },
   ] },
   { label: "Sistema", items: [
+    { label: "Usuarios y roles", href: "/usuarios", permission: "users.read", ready: true },
     { label: "Importaciones", href: "/importaciones", permission: "imports.read", ready: false },
   ] },
 ];

@@ -1,0 +1,79 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { quoteTotals, money } from "@/modules/quotes/calc";
+import { getMyPermissions } from "@/shared/lib/permissions";
+import { createClient } from "@/shared/lib/supabase/server";
+
+type Row = Record<string, string | number | null>;
+const date = (d: unknown) => (typeof d === "string" && d ? d.split("-").reverse().join("/") : "—");
+const ars = (v: unknown) => `$ ${money(Number(v ?? 0))}`;
+const STATUS: Record<string, string> = { draft: "Borrador", pending: "Pendiente", accepted: "Aceptado", converted: "Venta", rejected: "Rechazado", expired: "Vencido", unknown: "Sin estado" };
+
+export default async function PresupuestoPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (!(await getMyPermissions()).has("quotes.read")) notFound();
+  const supabase = await createClient();
+  const [{ data: q }, { data: lines }] = await Promise.all([
+    supabase.from("v_quote_list").select("*").eq("id", id).maybeSingle(),
+    supabase.from("quote_lines").select("line_no,code_text,description,quantity,unit_price,discount_pct,vat_rate").eq("quote_id", id).order("line_no"),
+  ]);
+  if (!q) notFound();
+  const r = q as Row;
+  const ls = (lines ?? []) as Row[];
+  const t = quoteTotals(ls.map((l) => ({ quantity: Number(l.quantity), unitPrice: Number(l.unit_price), discountPct: Number(l.discount_pct), vatRate: Number(l.vat_rate) })));
+  const Field = ({ k, v }: { k: string; v: unknown }) => <div><dt className="text-xs text-muted">{k}</dt><dd className="text-sm">{v === null || v === undefined || v === "" ? "—" : String(v)}</dd></div>;
+
+  return (
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <Link href="/presupuestos" className="text-sm text-muted hover:underline">Presupuestos</Link>
+          <h1 className="text-[1.75rem] font-semibold leading-tight tracking-tight">Presupuesto {String(r.number).padStart(8, "0")}</h1>
+          <p className="text-sm text-muted">{STATUS[String(r.status)] ?? String(r.status)} · {r.customer_name}</p>
+        </div>
+        {ls.length > 0 && <a href={`/presupuestos/${id}/pdf`} target="_blank" className="btn-primary">Descargar PDF</a>}
+      </header>
+
+      <section className="glass rounded-2xl p-5">
+        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field k="Cliente" v={r.customer_name} /><Field k="CUIT/DNI" v={r.customer_tax_id_text} />
+          <Field k="Emisión" v={date(r.issue_date)} /><Field k="Vencimiento" v={date(r.valid_until)} />
+          <Field k="Categoría" v={r.category_text} /><Field k="Vendedor" v={r.salesperson_text} />
+          <Field k="Domicilio" v={[r.address_text, r.locality_text, r.province_text].filter(Boolean).join(", ")} /><Field k="Teléfono" v={r.phone_text} />
+        </dl>
+      </section>
+
+      <section className="glass rounded-2xl p-5">
+        <h2 className="mb-3 text-base font-semibold">Detalle</h2>
+        {ls.length === 0 ? (
+          <p className="text-sm text-muted">Este presupuesto viene de Contagram y solo se importó el encabezado: el detalle de productos no está cargado, por eso no hay PDF.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead><tr className="text-left text-xs text-muted"><th className="py-2 pr-3">Código</th><th className="pr-3">Descripción</th><th className="pr-3 text-right">Cant.</th><th className="pr-3 text-right">Precio unit.</th><th className="pr-3 text-right">% Bonif.</th><th className="pr-3 text-right">IVA</th><th className="text-right">Subtotal</th></tr></thead>
+              <tbody>{ls.map((l) => (
+                <tr key={String(l.line_no)} className="border-t border-line">
+                  <td className="py-2 pr-3 font-mono text-xs">{l.code_text ?? ""}</td><td className="pr-3">{l.description}</td>
+                  <td className="pr-3 text-right">{Number(l.quantity).toLocaleString("es-AR")}</td><td className="pr-3 text-right">{ars(l.unit_price)}</td>
+                  <td className="pr-3 text-right">{Number(l.discount_pct).toLocaleString("es-AR")}%</td><td className="pr-3 text-right">{Number(l.vat_rate).toLocaleString("es-AR")}%</td>
+                  <td className="text-right">{ars(Number(l.quantity) * Number(l.unit_price) * (1 - Number(l.discount_pct) / 100))}</td>
+                </tr>))}</tbody>
+            </table>
+          </div>
+        )}
+        <dl className="mt-5 ml-auto max-w-sm space-y-1 text-sm">
+          <div className="flex justify-between"><dt className="text-muted">Importe neto</dt><dd>{ars(r.subtotal_net)}</dd></div>
+          {([["IVA 2,5%", r.vat_2_5], ["IVA 5%", r.vat_5], ["IVA 10,5%", r.vat_10_5], ["IVA 21%", r.vat_21], ["IVA 27%", r.vat_27]] as const).filter(([, v]) => Number(v) > 0).map(([k, v]) => <div key={k} className="flex justify-between"><dt className="text-muted">{k}</dt><dd>{ars(v)}</dd></div>)}
+          <div className="flex justify-between border-t border-line pt-2 text-base font-semibold"><dt>Total</dt><dd>{ars(r.total)}</dd></div>
+          {ls.length > 0 && Math.abs(t.total - Number(r.total)) > 0.01 && <p className="text-xs text-danger">El total guardado difiere del recalculado ({ars(t.total)}).</p>}
+        </dl>
+      </section>
+
+      <section className="glass grid gap-4 rounded-2xl p-5 lg:grid-cols-2">
+        <Field k="Formas de pago" v={r.payment_terms_text} /><Field k="Métodos de envío" v={r.shipping_terms_text} />
+        <Field k="Observaciones para el cliente" v={r.customer_note} /><Field k="Nota interna" v={r.internal_note} />
+      </section>
+    </div>
+  );
+}

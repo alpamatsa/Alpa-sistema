@@ -9,8 +9,7 @@ function Brand() {
   return (
     <div className="flex items-center gap-2.5 px-3.5">
       {/* El logo es negro con fondo transparente: en modo oscuro se invierte a blanco */}
-      <img src="/logo-alpa.png" alt="" width={28} height={26} className="h-7 w-auto shrink-0 dark:invert" />
-      <span className="nav-label text-xl font-bold tracking-tight">ALPA</span>
+      <img src="/logo-alpa.png" alt="ALPA" width={34} height={32} className="h-8 w-auto shrink-0 dark:invert" />
     </div>
   );
 }

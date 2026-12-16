@@ -30,7 +30,7 @@ function SidebarFooter() {
   );
 }
 
-export default async function AppLayout({ children }: { children: React.ReactNode }) {
+export default async function AppLayout({ children, modal }: { children: React.ReactNode; modal: React.ReactNode }) {
   const permissions = [...(await getMyPermissions())];
 
   return (
@@ -53,6 +53,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </details>
 
       <main className="min-w-0 px-5 py-6 lg:px-8 lg:py-10"><div className="mx-auto max-w-7xl">{children}</div></main>
+      {modal}
     </div>
   );
 }

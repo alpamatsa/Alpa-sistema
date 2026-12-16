@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { createClient } from "@/shared/lib/supabase/server";
 import { getMyPermissions } from "@/shared/lib/permissions";
-import { GroupedBars, HBars, Legend, SERIES_COLORS, compact, money } from "@/shared/ui/charts";
+import { Donut, GroupedBars, HBars, Legend, LineChart, SERIES_COLORS, compact, money } from "@/shared/ui/charts";
 
-type Monthly = { kind: string; month: string; n: number; net: number; total: number };
-type Top = { kind: string; year: number; name: string; n: number; total: number };
+type Monthly = { kind: string; period: string; n: number; net: number; total: number };
+type Top = { kind: string; name: string; n: number; total: number };
+type Quote = { status: string; n: number; total: number };
+const QUOTE_STATUS: Record<string, string> = { pending: "Pendiente", accepted: "Aceptado", converted: "Convertido en venta", rejected: "Rechazado", expired: "Vencido", unknown: "Sin estado" };
+const isoDate = (v: string | undefined) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : null);
 const MONTHS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 const num = (v: unknown) => Number(v ?? 0);
 
@@ -26,7 +29,7 @@ function Panel({ title, note, children }: { title: string; note?: string; childr
   );
 }
 
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ anio?: string }> }) {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ anio?: string; desde?: string; hasta?: string }> }) {
   const sp = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -58,33 +61,50 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     );
   }
 
-  const [{ data: m }, { data: t }, { data: r }, quotes] = await Promise.all([
-    supabase.from("v_dash_monthly").select("*"),
-    supabase.from("v_dash_top").select("*"),
-    canCost ? supabase.from("v_dash_sales_result").select("*") : Promise.resolve({ data: [] as { month: string; net: number; cmv: number; result: number }[] }),
-    canQuotes ? supabase.from("v_quote_list").select("total", { count: "exact" }).eq("status", "pending").limit(1000) : Promise.resolve({ data: null, count: null }),
-  ]);
-  const monthly = (m ?? []) as Monthly[], tops = (t ?? []) as Top[];
-  const years = [...new Set(monthly.map((x) => Number(x.month.slice(0, 4))))].sort((a, b) => b - a);
+  // Años con datos (una sola consulta liviana) y rango elegido: fechas > "todos" > año
+  const { data: yrs } = await supabase.rpc("dash_monthly", { p_from: null, p_to: null, p_bucket: "year" });
+  const years = [...new Set(((yrs ?? []) as Monthly[]).map((x) => Number(x.period.slice(0, 4))))].sort((a, b) => b - a);
   const nowYear = new Date().getFullYear();
+  const desde = isoDate(sp.desde), hasta = isoDate(sp.hasta);
+  const all = sp.anio === "todos";
   const wanted = Number(sp.anio);
   const year = years.includes(wanted) ? wanted : years.includes(nowYear) ? nowYear : years[0] ?? nowYear;
+  const custom = Boolean(desde || hasta);
+  const from = custom ? desde : all ? null : `${year}-01-01`;
+  const to = custom ? hasta : all ? null : `${year}-12-31`;
+  const spanYears = (Date.parse(to ?? `${nowYear}-12-31`) - Date.parse(from ?? `${years[years.length - 1] ?? nowYear}-01-01`)) / 31_557_600_000;
+  const bucket = spanYears > 2 ? "year" : "month";
+  const periodText = custom ? `${desde ? desde.split("-").reverse().join("/") : "el inicio"} al ${hasta ? hasta.split("-").reverse().join("/") : "hoy"}` : all ? "todos los años" : String(year);
 
-  const series = (kind: string, field: "net" | "total") => {
-    const v = Array(12).fill(0) as number[];
-    for (const x of monthly) if (x.kind === kind && Number(x.month.slice(0, 4)) === year) v[Number(x.month.slice(5, 7)) - 1] += num(x[field]);
-    return v;
-  };
-  const sales = series("sales", "net"), buys = series("purchases", "net"), exps = series("expenses", "total");
+  const [{ data: m }, { data: t }, { data: r }, { data: qd }] = await Promise.all([
+    supabase.rpc("dash_monthly", { p_from: from, p_to: to, p_bucket: bucket }),
+    supabase.rpc("dash_top", { p_from: from, p_to: to }),
+    canCost ? supabase.rpc("dash_sales_result", { p_from: from, p_to: to, p_bucket: bucket }) : Promise.resolve({ data: [] }),
+    canQuotes ? supabase.rpc("dash_quotes", { p_from: from, p_to: to }) : Promise.resolve({ data: [] }),
+  ]);
+  const monthly = (m ?? []) as Monthly[], tops = (t ?? []) as Top[], quotes = (qd ?? []) as Quote[];
+  const resRows = (r ?? []) as { period: string; net: number; result: number }[];
+
+  // Eje de períodos: meses (o años) desde el primer dato hasta el último
+  const keys = [...new Set([...monthly.map((x) => x.period), ...resRows.map((x) => x.period)])].sort();
+  const periods: string[] = [];
+  if (keys.length) {
+    const [y0, m0] = keys[0].split("-").map(Number), [y1, m1] = keys[keys.length - 1].split("-").map(Number);
+    if (bucket === "year") for (let y = y0; y <= y1; y++) periods.push(`${y}-01-01`);
+    else for (let i = y0 * 12 + m0 - 1; i <= y1 * 12 + m1 - 1; i++) periods.push(`${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`);
+  }
+  const multiYear = new Set(periods.map((p) => p.slice(0, 4))).size > 1;
+  const labels = periods.map((p) => bucket === "year" ? p.slice(0, 4) : multiYear ? `${MONTHS[Number(p.slice(5, 7)) - 1]} ${p.slice(2, 4)}` : MONTHS[Number(p.slice(5, 7)) - 1]);
+  const series = (kind: string, field: "net" | "total") => periods.map((p) => monthly.filter((x) => x.kind === kind && x.period === p).reduce((a, x) => a + num(x[field]), 0));
   const sum = (a: number[]) => a.reduce((p, c) => p + c, 0);
+  const cumul = (a: number[]) => { let s = 0; return a.map((v) => (s += v)); };
+  const sales = series("sales", "net"), buys = series("purchases", "net"), exps = series("expenses", "total");
   const salesTotal = sum(series("sales", "total"));
-  const topOf = (kind: string) => tops.filter((x) => x.kind === kind && x.year === year).map((x) => ({ name: x.name, value: num(x.total) })).filter((x) => x.value > 0).sort((a, b) => b.value - a.value).slice(0, 8);
-  const res = ((r ?? []) as { month: string; net: number; cmv: number; result: number }[]).filter((x) => Number(x.month.slice(0, 4)) === year);
-  const resVals = Array(12).fill(0) as number[];
-  for (const x of res) resVals[Number(x.month.slice(5, 7)) - 1] += num(x.result);
-  const resTotal = sum(resVals), resNet = res.reduce((p, x) => p + num(x.net), 0);
-  const nSales = monthly.filter((x) => x.kind === "sales" && Number(x.month.slice(0, 4)) === year).reduce((p, x) => p + Number(x.n), 0);
-  const pend = (quotes.data ?? []) as { total: number }[];
+  const topOf = (kind: string, n = 8) => tops.filter((x) => x.kind === kind).map((x) => ({ name: x.name, value: num(x.total) })).filter((x) => x.value > 0).sort((a, b) => b.value - a.value).slice(0, n);
+  const resVals = periods.map((p) => resRows.filter((x) => x.period === p).reduce((a, x) => a + num(x.result), 0));
+  const resTotal = sum(resVals), resNet = resRows.reduce((p, x) => p + num(x.net), 0);
+  const nSales = monthly.filter((x) => x.kind === "sales").reduce((p, x) => p + Number(x.n), 0);
+  const pend = quotes.find((x) => x.status === "pending");
 
   const lines: { key: string; label: string; color: string; values: number[]; on: boolean }[] = [
     { key: "sales", label: "Ventas (neto)", color: SERIES_COLORS.sales, values: sales, on: canSales },
@@ -92,43 +112,62 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     { key: "expenses", label: "Gastos", color: SERIES_COLORS.expenses, values: exps, on: canExp },
   ];
   const active = lines.filter((l) => l.on);
+  const empty = periods.length === 0;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        {header(`Resumen de ${year}. Los totales incluyen solo lo que tu usuario puede ver.`)}
-        <nav aria-label="Año" className="flex flex-wrap gap-1.5">
-          {years.map((y) => (
-            <Link key={y} href={`/?anio=${y}`} aria-current={y === year ? "page" : undefined}
-              className={y === year ? "btn-primary !px-3 !py-1.5 text-sm" : "btn-ghost !px-3 !py-1.5 text-sm"}>{y}</Link>
-          ))}
-        </nav>
-      </div>
+      {header(`Resumen de ${periodText}. Los totales incluyen solo lo que tu usuario puede ver.`)}
+
+      <form method="get" className="glass flex flex-wrap items-end gap-3 rounded-2xl p-4">
+        <label className="space-y-1 text-xs font-medium text-muted">Año
+          <select name="anio" defaultValue={all ? "todos" : String(year)} className="field block w-32 text-sm font-normal text-fg">
+            <option value="todos">Todos los años</option>
+            {years.map((y) => <option key={y} value={y}>{y}</option>)}
+          </select>
+        </label>
+        <label className="space-y-1 text-xs font-medium text-muted">Desde
+          <input type="date" name="desde" defaultValue={desde ?? ""} className="field block text-sm font-normal text-fg" />
+        </label>
+        <label className="space-y-1 text-xs font-medium text-muted">Hasta
+          <input type="date" name="hasta" defaultValue={hasta ?? ""} className="field block text-sm font-normal text-fg" />
+        </label>
+        <button type="submit" className="btn-primary">Aplicar</button>
+        {(custom || all || sp.anio) && <Link href="/" className="btn-ghost">Limpiar</Link>}
+        <p className="basis-full text-xs text-muted">Si elegís fechas, se usan en lugar del año. Con más de dos años de rango, el gráfico agrupa por año.</p>
+      </form>
 
       <div className="glass grid grid-cols-2 divide-line rounded-2xl lg:grid-cols-4 lg:divide-x">
         {canSales && <Kpi label="Ventas netas" value={money(sum(sales))} hint={`${money(salesTotal)} con IVA · ${nSales.toLocaleString("es-AR")} ventas`} tone={SERIES_COLORS.sales} />}
         {canBuy && <Kpi label="Compras netas" value={money(sum(buys))} />}
         {canExp && <Kpi label="Gastos" value={money(sum(exps))} />}
         {canCost && resNet > 0 && <Kpi label="Margen bruto" value={`${((resTotal / resNet) * 100).toLocaleString("es-AR", { maximumFractionDigits: 1 })} %`} hint={`Resultado ${money(resTotal)}`} tone={SERIES_COLORS.result} />}
-        {canQuotes && !canCost && <Kpi label="Presupuestos pendientes" value={String(quotes.count ?? pend.length)} hint={money(pend.reduce((p, x) => p + num(x.total), 0))} />}
+        {canQuotes && !(canCost && resNet > 0) && <Kpi label="Presupuestos pendientes" value={String(pend?.n ?? 0)} hint={money(num(pend?.total))} />}
       </div>
 
-      <Panel title="Mes a mes" note="Importes en pesos, sin IVA. Las compras incluyen los comprobantes que tu usuario puede ver.">
-        <Legend items={active.map((l) => ({ label: l.label, color: l.color }))} />
-        <GroupedBars labels={MONTHS} series={active.map((l) => ({ label: l.label, color: l.color, values: l.values }))} caption={`Ventas, compras y gastos por mes de ${year}`} />
-      </Panel>
-
-      {canCost && resNet > 0 && (
-        <Panel title="Resultado de ventas por mes" note="Venta neta menos costo de mercadería vendida, según el informe detallado de Contagram.">
-          <GroupedBars labels={MONTHS} series={[{ label: "Resultado", color: SERIES_COLORS.result, values: resVals }]} caption={`Resultado de ventas por mes de ${year}`} />
+      {empty ? <p className="text-sm text-muted">No hay movimientos en este período.</p> : (<>
+        <Panel title={bucket === "year" ? "Año a año" : "Mes a mes"} note="Importes en pesos, sin IVA. Las compras incluyen los comprobantes que tu usuario puede ver.">
+          <Legend items={active.map((l) => ({ label: l.label, color: l.color }))} />
+          <GroupedBars labels={labels} series={active.map((l) => ({ label: l.label, color: l.color, values: l.values }))} caption={`Ventas, compras y gastos por período (${periodText})`} />
         </Panel>
-      )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        {canSales && <Panel title="Mayores clientes" note="Ventas con IVA"><HBars rows={topOf("customer")} color={SERIES_COLORS.sales} caption="Mayores clientes" /></Panel>}
-        {canBuy && <Panel title="Mayores proveedores" note="Compras con IVA"><HBars rows={topOf("supplier")} color={SERIES_COLORS.purchases} caption="Mayores proveedores" /></Panel>}
-        {canExp && <Panel title="Gastos por categoría"><HBars rows={topOf("expense_category")} color={SERIES_COLORS.expenses} caption="Gastos por categoría" /></Panel>}
-      </div>
+        <Panel title="Tendencia acumulada" note="Cuánto se fue sumando en el período, sin IVA. Sirve para ver el ritmo: una línea que sube más rápido es un rubro que crece.">
+          <Legend items={active.map((l) => ({ label: l.label, color: l.color }))} />
+          <LineChart labels={labels} series={active.map((l) => ({ label: l.label, color: l.color, values: cumul(l.values) }))} caption={`Totales acumulados (${periodText})`} />
+        </Panel>
+
+        {canCost && resNet > 0 && (
+          <Panel title="Resultado de ventas" note="Venta neta menos costo de mercadería vendida, según el informe detallado de Contagram.">
+            <GroupedBars labels={labels} series={[{ label: "Resultado", color: SERIES_COLORS.result, values: resVals }]} caption={`Resultado de ventas (${periodText})`} />
+          </Panel>
+        )}
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          {canExp && <Panel title="Gastos por categoría" note="Participación sobre el total de gastos"><Donut rows={topOf("expense_category", 40)} centerLabel={compact(sum(exps))} caption="Gastos por categoría" /></Panel>}
+          {canBuy && <Panel title="Compras por proveedor" note="Participación sobre el total comprado (con IVA)"><Donut rows={topOf("supplier", 40)} hole={0} caption="Compras por proveedor" /></Panel>}
+          {canQuotes && quotes.length > 0 && <Panel title="Presupuestos por estado" note="Cantidad de presupuestos emitidos en el período"><Donut rows={quotes.map((q) => ({ name: QUOTE_STATUS[q.status] ?? q.status, value: Number(q.n) }))} centerLabel={String(quotes.reduce((p, q) => p + Number(q.n), 0))} caption="Presupuestos por estado" format={(n) => `${n.toLocaleString("es-AR")} presupuestos`} /></Panel>}
+          {canSales && <Panel title="Mayores clientes" note="Ventas con IVA"><HBars rows={topOf("customer")} color={SERIES_COLORS.sales} caption="Mayores clientes" /></Panel>}
+        </div>
+      </>)}
       <p className="text-xs text-muted">Escala del gráfico en millones ({compact(1_000_000)} = un millón). Las ventas cargadas empiezan en enero de 2026; los años anteriores muestran solo compras y gastos.</p>
     </div>
   );

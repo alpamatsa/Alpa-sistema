@@ -7,9 +7,10 @@ import { ThemeToggle } from "@/shared/ui/theme-toggle";
 
 function Brand() {
   return (
-    <div className="flex items-center gap-2.5 px-3.5">
-      {/* El logo es negro con fondo transparente: en modo oscuro se invierte a blanco */}
-      <img src="/logo-alpa.png" alt="ALPA" width={34} height={32} className="h-8 w-auto shrink-0 dark:invert" />
+    <div className="flex items-center px-3.5">
+      {/* Menu abierto: logo negro (en modo oscuro se invierte a blanco). Menu minimizado: ficha azul con el logo en blanco */}
+      <img src="/logo-alpa.png" alt="ALPA" width={34} height={32} className="brand-full h-8 w-auto shrink-0 dark:invert" />
+      <img src="/icon-alpa.png" alt="ALPA" width={40} height={40} className="brand-mini h-10 w-10 shrink-0 rounded-xl" />
     </div>
   );
 }

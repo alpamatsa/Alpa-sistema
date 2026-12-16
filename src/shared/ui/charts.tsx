@@ -75,3 +75,70 @@ export function HBars({ rows, color, caption }: { rows: { name: string; value: n
     </ul>
   );
 }
+
+export const PALETTE = ["#1B8DBF", "#E0A030", "#2E9E6B", "#8A6FD1", "#D9576B", "#5BB8C9"];
+const OTHER = "#8A94A6";
+
+/** Líneas por período (por ejemplo, acumulados). */
+export function LineChart({ labels, series, caption }: { labels: string[]; series: BarSeries[]; caption: string }) {
+  const W = 760, H = 260, L = 56, R = 12, T = 10, B = 28;
+  const max = niceMax(Math.max(0, ...series.flatMap((s) => s.values)));
+  const y = (v: number) => T + (H - T - B) * (1 - v / max);
+  const x = (i: number) => L + ((W - L - R) * (labels.length <= 1 ? 0.5 : i / (labels.length - 1)));
+  const step = Math.max(1, Math.ceil(labels.length / 12));
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={caption} className="h-auto w-full">
+      {[0, 1, 2, 3, 4].map((i) => (
+        <g key={i}>
+          <line x1={L} x2={W - R} y1={y((max * i) / 4)} y2={y((max * i) / 4)} className="stroke-line" strokeWidth={1} />
+          <text x={L - 6} y={y((max * i) / 4) + 4} textAnchor="end" className="fill-muted" fontSize={10}>{compact((max * i) / 4)}</text>
+        </g>
+      ))}
+      {labels.map((lab, i) => i % step === 0 && <text key={lab + i} x={x(i)} y={H - 8} textAnchor="middle" className="fill-muted" fontSize={10}>{lab}</text>)}
+      {series.map((s) => (
+        <g key={s.label}>
+          <polyline fill="none" stroke={s.color} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />
+          {labels.length <= 24 && s.values.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={3} fill={s.color}><title>{`${labels[i]} · ${s.label}: ${money(v)}`}</title></circle>)}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/** Anillo (hole > 0) o torta (hole = 0) con leyenda. Agrupa lo que sobra en "Otros". */
+export function Donut({ rows, hole = 0.62, centerLabel, caption, max = 6, format = money }: { rows: { name: string; value: number }[]; hole?: number; centerLabel?: string; caption: string; max?: number; format?: (n: number) => string }) {
+  const sorted = rows.filter((r) => r.value > 0).sort((a, b) => b.value - a.value);
+  const head = sorted.slice(0, max), rest = sorted.slice(max).reduce((p, r) => p + r.value, 0);
+  const parts = [...head.map((r, i) => ({ ...r, color: PALETTE[i % PALETTE.length] })), ...(rest > 0 ? [{ name: "Otros", value: rest, color: OTHER }] : [])];
+  const total = parts.reduce((p, r) => p + r.value, 0);
+  if (total <= 0) return <p className="text-sm text-muted">No hay datos en este período.</p>;
+  const R = 80, C = 100;
+  let acc = 0;
+  const arcs = parts.map((p) => {
+    const a0 = (acc / total) * 2 * Math.PI - Math.PI / 2; acc += p.value;
+    const a1 = (acc / total) * 2 * Math.PI - Math.PI / 2;
+    const pt = (a: number, r: number) => `${C + r * Math.cos(a)},${C + r * Math.sin(a)}`;
+    const large = a1 - a0 > Math.PI ? 1 : 0, r0 = R * hole;
+    const full = parts.length === 1;
+    const d = full ? `M ${C},${C - R} A ${R},${R} 0 1 1 ${C - 0.01},${C - R} Z`
+      : `M ${pt(a0, R)} A ${R},${R} 0 ${large} 1 ${pt(a1, R)} ${hole > 0 ? `L ${pt(a1, r0)} A ${r0},${r0} 0 ${large} 0 ${pt(a0, r0)}` : `L ${C},${C}`} Z`;
+    return { ...p, d };
+  });
+  return (
+    <div className="flex flex-wrap items-center gap-5">
+      <svg viewBox="0 0 200 200" role="img" aria-label={caption} className="h-44 w-44 shrink-0">
+        {arcs.map((a) => <path key={a.name} d={a.d} fill={a.color} stroke="rgba(255,255,255,0.55)" strokeWidth={1}><title>{`${a.name}: ${format(a.value)} (${((a.value / total) * 100).toFixed(1)} %)`}</title></path>)}
+        {hole > 0 && centerLabel && <text x={C} y={C + 5} textAnchor="middle" className="fill-fg" fontSize={15} fontWeight={600}>{centerLabel}</text>}
+      </svg>
+      <ul className="min-w-0 flex-1 space-y-1.5 text-sm">
+        {parts.map((p) => (
+          <li key={p.name} className="flex items-center gap-2">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: p.color }} />
+            <span className="min-w-0 flex-1 truncate" title={p.name}>{p.name}</span>
+            <span className="shrink-0 tabular-nums text-muted">{((p.value / total) * 100).toFixed(1)} %</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

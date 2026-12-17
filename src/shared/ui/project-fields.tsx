@@ -1,7 +1,7 @@
 import { Area, Card, Field, Pick } from "@/shared/ui/edit-form";
-import { CustomerPick } from "@/shared/ui/customer-pick";
+import { SaleLink } from "@/shared/ui/sale-link";
 
-export type ProjectValues = { title?: string; stage_id?: string; customer_name_text?: string | null; phone?: string | null; address?: string | null; maps_url?: string | null; drive_url?: string | null; installer_team?: string | null; installer_cost?: number | string | null; due_at?: string | null; assignees?: string[]; details?: string | null; labelIds?: string[]; customer_id?: string | null; sale_number?: number | string | null; quote_number?: number | string | null; customer_name?: string | null };
+export type ProjectValues = { title?: string; stage_id?: string; customer_name_text?: string | null; phone?: string | null; address?: string | null; maps_url?: string | null; drive_url?: string | null; installer_team?: string | null; installer_cost?: number | string | null; due_at?: string | null; assignees?: string[]; details?: string | null; labelIds?: string[]; customer_id?: string | null; sale_number?: number | string | null; quote_number?: number | string | null; customer_name?: string | null; sale_id?: string | null };
 
 const localDue = (iso?: string | null) => {
   if (!iso) return "";
@@ -15,6 +15,7 @@ export function ProjectFields({ v, stages, labels, people = [] }: { v: ProjectVa
   return (
     <>
       <Card title="Obra">
+        <SaleLink initial={{ saleId: v.sale_id, saleNumber: v.sale_number, quoteNumber: v.quote_number, customerId: v.customer_id, customerName: v.customer_name ?? v.customer_name_text }} />
         <Field name="title" label="Nombre (cliente)" value={v.title} wide />
         <Pick name="stage_id" label="Etapa" value={v.stage_id} options={stages} />
         <Field name="due_at" label="Fecha y hora" type="datetime-local" value={localDue(v.due_at)} hint="Visita, colocación o envío, según la etapa." />
@@ -32,15 +33,16 @@ export function ProjectFields({ v, stages, labels, people = [] }: { v: ProjectVa
           <input name="assignees" placeholder="Sumar a otra persona (separá con coma)" className="field mt-2 w-full max-w-md text-sm font-normal" />
         </fieldset>
       </Card>
-      <Card title="Datos de contacto y ubicación">
-        <CustomerPick name="customer_id" initialId={v.customer_id ?? null} initialName={v.customer_name ?? v.customer_name_text ?? null} />
-        <Field name="customer_name_text" label="Cliente (texto libre, si no está cargado)" value={v.customer_name_text} />
-        <Field name="sale_number" label="Venta N°" value={v.sale_number ?? ""} hint="Número de la venta vinculada (opcional)." />
-        <Field name="quote_number" label="Presupuesto N°" value={v.quote_number ?? ""} hint="Número del presupuesto vinculado (opcional)." />
+      <Card title="Contacto y ubicación">
         <Field name="phone" label="Teléfono" value={v.phone} />
-        <Field name="address" label="Dirección" value={v.address} wide />
-        <Field name="maps_url" label="Link de Google Maps" value={v.maps_url} />
-        <Field name="drive_url" label="Link de la carpeta (Drive)" value={v.drive_url} />
+        <Field name="address" label="Dirección" value={v.address} />
+        <details className="sm:col-span-2" open={!!(v.maps_url || v.drive_url)}>
+          <summary className="cursor-pointer text-sm font-medium text-muted">Links de Maps y carpeta</summary>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <Field name="maps_url" label="Link de Google Maps" value={v.maps_url} />
+            <Field name="drive_url" label="Link de la carpeta (Drive)" value={v.drive_url} />
+          </div>
+        </details>
       </Card>
       <Card title="Colocación">
         <Field name="installer_team" label="Equipo de colocación" value={v.installer_team} wide />

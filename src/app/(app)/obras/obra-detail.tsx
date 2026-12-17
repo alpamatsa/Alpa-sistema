@@ -43,12 +43,24 @@ export async function ObraDetail({ id, err }: { id: string; err?: string }) {
   const people = [...new Set([...(ppl ?? []).flatMap((r) => (r.assignees as string[]) ?? []), ...(profs ?? []).map((r) => r.full_name as string), ...(slots ?? []).map((r) => r.full_name as string)].filter(Boolean))];
   const checklists = ((cls ?? []) as unknown as Checklist[]).map((c) => ({ ...c, items: [...c.project_checklist_items].sort((a, b) => a.sort_order - b.sort_order) }));
   const currentLabels = ((p.project_label_links ?? []) as { label_id: string }[]).map((l) => l.label_id);
+  const allBoards = boards ?? [];
+  const bi = allBoards.findIndex((b) => b.code === board.code);
+  const prevBoard = bi > 0 ? allBoards[bi - 1] : null;
+  const nextBoard = bi >= 0 && bi < allBoards.length - 1 ? allBoards[bi + 1] : null;
   const originBoard = origin ? (origin.project_boards as unknown as { name: string } | null)?.name : null;
 
   return (
     <div className="space-y-5">
       <header className="space-y-1">
-        <Link href={`/obras?tablero=${board.code}`} className="text-sm text-muted hover:underline">Obras · {board.name}</Link>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link href={`/obras?tablero=${board.code}`} className="text-sm text-muted hover:underline">Obras · {board.name}</Link>
+          {perms.has("projects.create") && (prevBoard || nextBoard) && (
+            <div className="flex flex-wrap gap-2">
+              {prevBoard && <form action={copyToBoardAction.bind(null, id, prevBoard.code as string)}><button type="submit" className="btn-ghost py-1.5" title="Crea la obra en ese tablero con los mismos datos; la original queda donde está">← Pasar a {prevBoard.name as string}</button></form>}
+              {nextBoard && <form action={copyToBoardAction.bind(null, id, nextBoard.code as string)}><button type="submit" className="btn-ghost py-1.5" title="Crea la obra en ese tablero con los mismos datos; la original queda donde está">Pasar a {nextBoard.name as string} →</button></form>}
+            </div>
+          )}
+        </div>
         <h1 className="text-[1.75rem] font-semibold leading-tight tracking-tight">{p.title}</h1>
         <div className="flex flex-wrap gap-1">{(labels ?? []).filter((l) => currentLabels.includes(l.id as string)).map((l) => <LabelChip key={l.id as string} name={l.name as string} color={l.color as string} />)}</div>
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
@@ -58,6 +70,7 @@ export async function ObraDetail({ id, err }: { id: string; err?: string }) {
           {cust && <Link href={`/clientes/${cust.id}`} className="text-brand-fg hover:underline">Cliente: {cust.name}</Link>}
           {quote && <Link href={`/presupuestos/${quote.id}`} className="text-brand-fg hover:underline">Presupuesto {String(quote.number)}</Link>}
           {sale && <Link href={`/ventas/${sale.id}`} className="text-brand-fg hover:underline">Venta {String(sale.number)}</Link>}
+          {sale && <a href={`/ventas/${sale.id}/pdf`} target="_blank" rel="noreferrer" className="text-brand-fg hover:underline">Detalle de venta (PDF)</a>}
           {origin && <Link href={`/obras/${origin.id}`} className="text-brand-fg hover:underline">Viene de {originBoard}: {origin.title}</Link>}
           {!canEdit && <span>Tu usuario puede ver esta obra pero no editarla.</span>}
         </p>
@@ -67,21 +80,9 @@ export async function ObraDetail({ id, err }: { id: string; err?: string }) {
       <EditForm action={updateProjectAction.bind(null, id)} backHref={`/obras?tablero=${board.code}`}>
         <fieldset disabled={!canEdit} className="space-y-5">
           <ProjectFields stages={stages} labels={(labels ?? []) as { id: string; name: string }[]} people={people}
-            v={{ ...p, labelIds: currentLabels, assignees: p.assignees ?? [], customer_name: cust?.name ?? null, sale_number: sale?.number as number | undefined, quote_number: quote?.number as number | undefined }} />
+            v={{ ...p, labelIds: currentLabels, assignees: p.assignees ?? [], customer_name: cust?.name ?? null, sale_id: sale?.id as string | undefined, sale_number: sale?.number as number | undefined, quote_number: quote?.number as number | undefined }} />
         </fieldset>
       </EditForm>
-
-      {(boards ?? []).some((b) => b.code !== board.code) && perms.has("projects.create") && (
-        <section className={section}>
-          <h2 className="text-base font-semibold">Pasar a otro tablero</h2>
-          <p className="text-sm text-muted">Crea una obra nueva en el otro tablero con los mismos datos (cliente, dirección, links, tipo de trabajo, responsables y vínculos). La original queda donde está.</p>
-          <div className="flex flex-wrap gap-2">
-            {(boards ?? []).filter((b) => b.code !== board.code).map((b) => (
-              <form key={b.code as string} action={copyToBoardAction.bind(null, id, b.code as string)}><button type="submit" className="btn-ghost">Pasar a {b.name as string}</button></form>
-            ))}
-          </div>
-        </section>
-      )}
 
       <section className={section}>
         <h2 className="text-base font-semibold">Listas de tareas</h2>

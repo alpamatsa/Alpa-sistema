@@ -64,6 +64,13 @@ export function PurchaseForm({ today, categories }: { today: string; categories:
       </section>
 
       <section className="glass rounded-2xl p-5">
+        <label className={lbl}>Factura o comprobante (PDF, JPG o PNG, hasta 4 MB)
+          <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="field w-full max-w-xl font-normal" />
+        </label>
+        <p className="mt-1.5 text-xs text-muted">Opcional. Se guarda con la compra y la ven solo quienes pueden ver este comprobante.</p>
+      </section>
+
+      <section className="glass rounded-2xl p-5">
         <label className={lbl}>Nota interna<textarea rows={3} value={f.internal_note} onChange={(e) => set("internal_note", e.target.value)} className="field w-full font-normal" /></label>
       </section>
 

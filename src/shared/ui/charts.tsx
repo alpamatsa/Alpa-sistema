@@ -26,8 +26,8 @@ export function Legend({ items }: { items: { label: string; color: string }[] })
 export type BarSeries = { label: string; color: string; values: number[]; /** Series con el mismo grupo se dibujan apiladas en una sola columna. */ group?: string };
 
 /** Barras por período (por ejemplo, meses). Las series con el mismo `group` se apilan en una sola columna. */
-export function GroupedBars({ labels, series, caption }: { labels: string[]; series: BarSeries[]; caption: string }) {
-  const W = 760, H = 280, L = 56, R = 8, T = 10, B = 28;
+export function GroupedBars({ labels, series, caption, width = 760, format = money, showValues = false }: { labels: string[]; series: BarSeries[]; caption: string; width?: number; format?: (n: number) => string; showValues?: boolean }) {
+  const W = width, H = 280, L = 56, R = 8, T = 10, B = 28;
   // Una columna por grupo (o por serie si no tiene grupo), en el orden en que aparecen.
   const cols: BarSeries[][] = [];
   const idx = new Map<string, number>();
@@ -43,7 +43,7 @@ export function GroupedBars({ labels, series, caption }: { labels: string[]; ser
   const min = Math.min(0, ...cols.flatMap((c) => idxs.map((i) => negTotal(c, i))));
   const lo = min < 0 ? -niceMax(-min) : 0;
   const y = (v: number) => T + (H - T - B) * (1 - (v - lo) / (max - lo));
-  const gw = (W - L - R) / labels.length, bw = Math.min(18, (gw * 0.8) / cols.length);
+  const gw = (W - L - R) / labels.length, bw = Math.min(cols.length === 1 ? 30 : 18, (gw * 0.8) / cols.length);
   const ticks = [0, 1, 2, 3, 4].map((i) => lo + ((max - lo) * i) / 4);
   return (
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={caption} className="h-auto w-full">
@@ -64,7 +64,12 @@ export function GroupedBars({ labels, series, caption }: { labels: string[]; ser
                 const from = v >= 0 ? up : down, to = from + v;
                 if (v >= 0) up = to; else down = to;
                 const top = y(Math.max(from, to)), h = Math.abs(y(from) - y(to));
-                return <rect key={`${j}-${s.label}`} x={x0 + bw * j} y={top} width={bw - 1.5} height={Math.max(h, v ? 1 : 0)} rx={c.length > 1 ? 1 : 2} fill={s.color}><title>{`${lab} · ${s.label}: ${money(v)}`}</title></rect>;
+                return (
+                  <g key={`${j}-${s.label}`}>
+                    <rect x={x0 + bw * j} y={top} width={bw - 1.5} height={Math.max(h, v ? 1 : 0)} rx={c.length > 1 ? 1 : 2} fill={s.color}><title>{`${lab} · ${s.label}: ${format(v)}`}</title></rect>
+                    {showValues && c.length === 1 && v > 0 && <text x={x0 + bw * j + (bw - 1.5) / 2} y={top - 4} textAnchor="middle" className="fill-fg" fontSize={10} fontWeight={600}>{format(v)}</text>}
+                  </g>
+                );
               });
             })}
             <text x={L + gw * i + gw / 2} y={H - 8} textAnchor="middle" className="fill-muted" fontSize={10}>{lab}</text>
@@ -97,8 +102,8 @@ export const PALETTE = ["#0E86C0", "#7CC8E8", "#14A38B", "#5B6CF0", "#2B4A6F", "
 const OTHER = "#CBD3DE";
 
 /** Líneas por período (por ejemplo, acumulados). */
-export function LineChart({ labels, series, caption }: { labels: string[]; series: BarSeries[]; caption: string }) {
-  const W = 760, H = 260, L = 56, R = 12, T = 10, B = 28;
+export function LineChart({ labels, series, caption, width = 760, area = false, format = money }: { labels: string[]; series: BarSeries[]; caption: string; width?: number; area?: boolean; format?: (n: number) => string }) {
+  const W = width, H = 260, L = 56, R = 12, T = 10, B = 28;
   const max = niceMax(Math.max(0, ...series.flatMap((s) => s.values)));
   const y = (v: number) => T + (H - T - B) * (1 - v / max);
   const x = (i: number) => L + ((W - L - R) * (labels.length <= 1 ? 0.5 : i / (labels.length - 1)));
@@ -114,8 +119,9 @@ export function LineChart({ labels, series, caption }: { labels: string[]; serie
       {labels.map((lab, i) => i % step === 0 && <text key={lab + i} x={x(i)} y={H - 8} textAnchor="middle" className="fill-muted" fontSize={10}>{lab}</text>)}
       {series.map((s) => (
         <g key={s.label}>
+          {area && s.values.length > 1 && <polygon fill={s.color} fillOpacity={0.22} points={`${x(0)},${y(0)} ${s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} ${x(s.values.length - 1)},${y(0)}`} />}
           <polyline fill="none" stroke={s.color} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />
-          {labels.length <= 24 && s.values.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={3} fill={s.color}><title>{`${labels[i]} · ${s.label}: ${money(v)}`}</title></circle>)}
+          {labels.length <= 24 && s.values.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={3} fill={s.color}><title>{`${labels[i]} · ${s.label}: ${format(v)}`}</title></circle>)}
         </g>
       ))}
     </svg>

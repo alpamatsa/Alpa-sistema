@@ -59,6 +59,7 @@ export default async function LogisticaPage({ searchParams }: { searchParams: Pr
       <p className="flex flex-wrap gap-4 text-sm">
         <Link href="/logistica/planificaciones" className="text-brand-fg underline">Planificaciones de envío</Link>
         <Link href="/logistica/fleteros" className="text-brand-fg underline">Fleteros y tarifas</Link>
+        <Link href="/logistica/calculadora" className="text-brand-fg underline">Calculadora de envío</Link>
       </p>
       <div className="flex flex-wrap gap-2">{tab("mes", "Este mes")}{tab("30", "30 días")}{tab("90", "90 días")}{tab("todo", "Todo")}</div>
       {error ? <ErrorBox message={error.message} /> : (

@@ -21,6 +21,8 @@ const config: Config = {
         sidebar: token("sidebar"),
         danger: token("danger"),
       },
+      keyframes: { pop: { from: { opacity: "0", transform: "scale(.95)" } } },
+      animation: { pop: "pop .35s both" },
       fontFamily: { sans: ["var(--font-sans)", "system-ui", "sans-serif"] },
     },
   },

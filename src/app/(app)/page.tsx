@@ -154,7 +154,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         {canExp && <Kpi label="Gastos" value={countFmt(nExps)} hint={money(sum(exps))} />}
         {canLogi && <Kpi label="Envíos" value={countFmt(nTrips)} hint={`Viajes completados · resultado ${money(tripsResult)}`} />}
         {canCost && resNet > 0 && <Kpi label="Margen bruto" value={`${((resTotal / resNet) * 100).toLocaleString("es-AR", { maximumFractionDigits: 1 })} %`} hint={`Resultado ${money(resTotal)}`} tone={SERIES_COLORS.result} />}
-        {canQuotes && <Kpi label="Presupuestos pendientes" value={String(pend?.n ?? 0)} hint={money(num(pend?.total))} />}
       </div>
 
       {empty ? <p className="text-sm text-muted">No hay movimientos en este período.</p> : (
@@ -179,10 +178,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               <GroupedBars labels={labels} width={480} series={[{ label: "Resultado", color: SERIES_COLORS.result, values: resVals }]} caption={`Resultado de ventas (${periodText})`} />
             </Panel>
           )}
-          {canExp && <Panel title="Gastos por categoría" note="Participación sobre el total de gastos"><Donut rows={topOf("expense_category", 40)} centerLabel={compact(sum(exps))} caption="Gastos por categoría" /></Panel>}
+          {canSales && <Panel title="Mayores clientes" note="Ventas con IVA"><HBars rows={topOf("customer")} color={SERIES_COLORS.sales} caption="Mayores clientes" /></Panel>}
           {canBuy && <Panel title="Compras por proveedor" note="Participación sobre el total comprado (con IVA)"><Donut rows={topOf("supplier", 40)} hole={0} caption="Compras por proveedor" /></Panel>}
           {canQuotes && quotes.length > 0 && <Panel title="Presupuestos por estado" note="Cantidad de presupuestos emitidos en el período"><Donut rows={quotes.map((q) => ({ name: QUOTE_STATUS[q.status] ?? q.status, value: Number(q.n) }))} centerLabel={String(quotes.reduce((p, q) => p + Number(q.n), 0))} caption="Presupuestos por estado" format={(n) => `${n.toLocaleString("es-AR")} presupuestos`} /></Panel>}
-          {canSales && <Panel title="Mayores clientes" note="Ventas con IVA"><HBars rows={topOf("customer")} color={SERIES_COLORS.sales} caption="Mayores clientes" /></Panel>}
+          {canExp && <Panel title="Gastos por categoría" note="Participación sobre el total de gastos"><Donut rows={topOf("expense_category", 40)} centerLabel={compact(sum(exps))} caption="Gastos por categoría" /></Panel>}
         </div>
       )}
       <p className="text-xs text-muted">Escala del gráfico en millones ({compact(1_000_000)} = un millón). Las ventas cargadas empiezan en enero de 2026; los años anteriores muestran solo compras y gastos.</p>

@@ -16,6 +16,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { label: "Proveedores", href: "/proveedores", permission: "suppliers.read", ready: true },
     { label: "Compras", href: "/compras", permission: "purchases.read", ready: true },
     { label: "Pedidos", href: "/pedidos", permission: "purchases.read", ready: true },
+    { label: "Importaciones", href: "/importaciones", permission: "purchases.read", ready: true },
   ] },
   { label: "Productos y depósito", items: [
     { label: "Productos", href: "/productos", permission: "products.read", ready: true },

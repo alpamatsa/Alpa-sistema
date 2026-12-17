@@ -19,7 +19,7 @@ export default async function LogisticaPage({ searchParams }: { searchParams: Pr
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
   const since = p === "mes" ? today.slice(0, 8) + "01" : p === "todo" ? "" : new Date(Date.parse(today) - Number(p) * 864e5).toISOString().slice(0, 10);
   const supabase = await createClient();
-  let q = supabase.from("v_shipment_trips").select("trip_date,status,carrier_name,total_weight_kg,est_cost,final_cost,cost_used,charged_total,result").neq("status", "CANCELADO").limit(2000);
+  let q = supabase.from("v_shipment_trips").select("trip_date,status,carrier_name,total_weight_kg,est_cost,final_cost,cost_used,charged_total,result").eq("status", "COMPLETADO").limit(2000);
   if (since) q = q.gte("trip_date", since);
   const { data, error } = await q;
   let tq = supabase.from("v_shipment_trips").select("id,number,trip_date,status,carrier_name,stops,total_weight_kg,est_cost,final_cost,charged_total,result")
@@ -55,7 +55,7 @@ export default async function LogisticaPage({ searchParams }: { searchParams: Pr
   return (
     <div className="space-y-5">
       <ListHeader title="Logística" total={null}
-        subtitle="Resultado de los viajes: lo cobrado al cliente (sin IVA) menos lo que salió cada viaje. Solo cuentan los viajes con todos los envíos cobrados cargados; los demás figuran en el costo y la cantidad de viajes." />
+        subtitle="Resultado de los viajes terminados: lo cobrado al cliente (sin IVA) menos lo que salió cada viaje. Solo cuentan los viajes con todos los envíos cobrados cargados; los demás figuran en el costo y la cantidad de viajes." />
       <p className="flex flex-wrap gap-4 text-sm">
         <Link href="/logistica/planificaciones" className="text-brand-fg underline">Planificaciones de envío</Link>
         <Link href="/logistica/fleteros" className="text-brand-fg underline">Fleteros y tarifas</Link>

@@ -13,11 +13,12 @@ export default async function RemitoPage({ params, searchParams }: { params: Pro
   const perms = await getMyPermissions();
   if (!(perms.has("logistics.read") || perms.has("sales.read"))) notFound();
   const supabase = await createClient();
-  const { data: r } = await supabase.from("remitos").select("id,number,sale_id,issue_date,delivery_address,contact_text,packages,notes,status").eq("id", id).is("deleted_at", null).maybeSingle();
+  const { data: r } = await supabase.from("remitos").select("id,number,sale_id,issue_date,delivery_address,contact_text,packages,notes,status,warehouse_id").eq("id", id).is("deleted_at", null).maybeSingle();
   if (!r) notFound();
-  const [{ data: lines }, { data: s }] = await Promise.all([
+  const [{ data: lines }, { data: s }, { data: wh }] = await Promise.all([
     supabase.from("remito_lines").select("line_no,code_text,description,quantity,observations").eq("remito_id", id).order("line_no"),
     supabase.from("v_sale_list").select("number,customer_name").eq("id", r.sale_id).maybeSingle(),
+    r.warehouse_id ? supabase.from("warehouses").select("name").eq("id", r.warehouse_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const canCancel = r.status === "issued" && (perms.has("logistics.update") || perms.has("sales.update"));
   const num = String(r.number).padStart(8, "0");
@@ -34,6 +35,7 @@ export default async function RemitoPage({ params, searchParams }: { params: Pro
         <dl className="grid gap-2 text-sm sm:grid-cols-2">
           <div><dt className="text-muted">Domicilio de entrega</dt><dd>{r.delivery_address || "—"}</dd></div>
           <div><dt className="text-muted">Contacto</dt><dd>{r.contact_text || "—"}</dd></div>
+          <div><dt className="text-muted">Depósito</dt><dd>{wh?.name ? `${wh.name}${r.status === "cancelled" ? " (stock devuelto)" : ""}` : "Sin movimiento de stock"}</dd></div>
           <div><dt className="text-muted">Total de bultos</dt><dd>{r.packages ?? "—"}</dd></div>
           {r.notes && <div><dt className="text-muted">Observaciones</dt><dd>{r.notes}</dd></div>}
         </dl>
@@ -46,7 +48,7 @@ export default async function RemitoPage({ params, searchParams }: { params: Pro
       {canCancel && (
         <form action={cancelRemitoAction.bind(null, id)} className="glass space-y-3 rounded-2xl p-5">
           <h2 className="text-base font-semibold">Anular remito</h2>
-          <p className="text-sm text-muted">Las cantidades vuelven a quedar pendientes en la venta. El remito se conserva marcado como anulado.</p>
+          <p className="text-sm text-muted">Las cantidades vuelven a quedar pendientes en la venta y el stock vuelve al depósito. El remito se conserva marcado como anulado.</p>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="confirm" className="h-4 w-4" />Confirmo que quiero anular este remito</label>
           <button type="submit" className="btn-ghost text-danger">Anular remito</button>
         </form>

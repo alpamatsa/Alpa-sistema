@@ -154,22 +154,21 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         {canExp && <Kpi label="Gastos" value={countFmt(nExps)} hint={money(sum(exps))} />}
         {canLogi && <Kpi label="Envíos" value={countFmt(nTrips)} hint={`Viajes completados · resultado ${money(tripsResult)}`} />}
         {canCost && resNet > 0 && <Kpi label="Margen bruto" value={`${((resTotal / resNet) * 100).toLocaleString("es-AR", { maximumFractionDigits: 1 })} %`} hint={`Resultado ${money(resTotal)}`} tone={SERIES_COLORS.result} />}
-        {canQuotes && <Kpi label="Presupuestos pendientes" value={String(pend?.n ?? 0)} hint={money(num(pend?.total))} />}
       </div>
 
       {empty ? <p className="text-sm text-muted">No hay movimientos en este período.</p> : (
         <div className="grid gap-6 lg:grid-cols-2">
-          {canSales && <Panel title="Cantidad de ventas" note="Ventas emitidas en cada período.">
-            <GroupedBars labels={labels} width={480} showValues format={countFmt} series={[{ label: "Ventas", color: SERIES_COLORS.sales, values: salesCount }]} caption={`Cantidad de ventas por período (${periodText})`} />
-          </Panel>}
-          {canSales && <Panel title="Total y promedio de ventas" note="Venta neta total y promedio por venta de cada período, sin IVA.">
-            <Legend items={[{ label: "Total ventas", color: "#14A38B" }, { label: "Venta promedio", color: SERIES_COLORS.sales }]} />
-            <LineChart labels={labels} width={480} area series={[{ label: "Total ventas", color: "#14A38B", values: sales }, { label: "Venta promedio", color: SERIES_COLORS.sales, values: salesAvg }]} caption={`Total y promedio de ventas (${periodText})`} />
-          </Panel>}
           <Panel title={bucket === "year" ? "Año a año" : "Mes a mes"} note="Sin IVA. Compras y gastos van apilados para compararlos con las ventas.">
             <Legend items={active.map((l) => ({ label: l.label, color: l.color }))} />
             <GroupedBars labels={labels} width={480} series={active.map((l) => ({ label: l.label, color: l.color, values: l.values, group: l.key === "sales" ? undefined : "costos" }))} caption={`Ventas, compras y gastos por período (${periodText})`} />
           </Panel>
+          {canSales && <Panel title="Total y promedio de ventas" note="Venta neta total y promedio por venta de cada período, sin IVA.">
+            <Legend items={[{ label: "Total ventas", color: "#14A38B" }, { label: "Venta promedio", color: SERIES_COLORS.sales }]} />
+            <LineChart labels={labels} width={480} area series={[{ label: "Total ventas", color: "#14A38B", values: sales }, { label: "Venta promedio", color: SERIES_COLORS.sales, values: salesAvg }]} caption={`Total y promedio de ventas (${periodText})`} />
+          </Panel>}
+          {canSales && <Panel title="Cantidad de ventas" note="Ventas emitidas en cada período.">
+            <GroupedBars labels={labels} width={480} showValues format={countFmt} series={[{ label: "Ventas", color: SERIES_COLORS.sales, values: salesCount }]} caption={`Cantidad de ventas por período (${periodText})`} />
+          </Panel>}
           <Panel title="Tendencia acumulada" note="Cuánto se fue sumando en el período, sin IVA. Una línea que sube más rápido es un rubro que crece.">
             <Legend items={active.map((l) => ({ label: l.label, color: l.color }))} />
             <LineChart labels={labels} width={480} series={active.map((l) => ({ label: l.label, color: l.color, values: cumul(l.values) }))} caption={`Totales acumulados (${periodText})`} />
@@ -179,10 +178,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               <GroupedBars labels={labels} width={480} series={[{ label: "Resultado", color: SERIES_COLORS.result, values: resVals }]} caption={`Resultado de ventas (${periodText})`} />
             </Panel>
           )}
-          {canExp && <Panel title="Gastos por categoría" note="Participación sobre el total de gastos"><Donut rows={topOf("expense_category", 40)} centerLabel={compact(sum(exps))} caption="Gastos por categoría" /></Panel>}
+          {canSales && <Panel title="Mayores clientes" note="Ventas con IVA"><HBars rows={topOf("customer")} color={SERIES_COLORS.sales} caption="Mayores clientes" /></Panel>}
           {canBuy && <Panel title="Compras por proveedor" note="Participación sobre el total comprado (con IVA)"><Donut rows={topOf("supplier", 40)} hole={0} caption="Compras por proveedor" /></Panel>}
           {canQuotes && quotes.length > 0 && <Panel title="Presupuestos por estado" note="Cantidad de presupuestos emitidos en el período"><Donut rows={quotes.map((q) => ({ name: QUOTE_STATUS[q.status] ?? q.status, value: Number(q.n) }))} centerLabel={String(quotes.reduce((p, q) => p + Number(q.n), 0))} caption="Presupuestos por estado" format={(n) => `${n.toLocaleString("es-AR")} presupuestos`} /></Panel>}
-          {canSales && <Panel title="Mayores clientes" note="Ventas con IVA"><HBars rows={topOf("customer")} color={SERIES_COLORS.sales} caption="Mayores clientes" /></Panel>}
+          {canExp && <Panel title="Gastos por categoría" note="Participación sobre el total de gastos"><Donut rows={topOf("expense_category", 40)} centerLabel={compact(sum(exps))} caption="Gastos por categoría" /></Panel>}
         </div>
       )}
       <p className="text-xs text-muted">Escala del gráfico en millones ({compact(1_000_000)} = un millón). Las ventas cargadas empiezan en enero de 2026; los años anteriores muestran solo compras y gastos.</p>

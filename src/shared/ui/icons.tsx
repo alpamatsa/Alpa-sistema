@@ -15,7 +15,7 @@ const P: Record<string, React.ReactNode> = {
   facturas: <path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7" />,
   gastos: <path d="M4 5h16v14H4zM4 9.5h16M8 15h3" />,
   finanzas: <><circle cx="12" cy="12" r="9" /><path d="M12 7v10M15 9.5c0-1.2-1.3-2-3-2s-3 .8-3 2 1.3 1.8 3 2.2 3 1 3 2.2-1.3 2-3 2-3-.8-3-2" /></>,
-  importaciones: <path d="M12 15V3M7 8l5-5 5 5M4 15v5h16v-5" />,
+  importaciones: <><path d="M2.5 14.5h19L19 20H5z" /><path d="M5.5 14.5V10h4v4.5M9.5 14.5V10h4v4.5M13.5 14.5v-3h5v3M7.5 10V7h4v3" /></>,
   usuarios: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.3c2.2.7 3.5 2.6 3.5 5.7" /></>,
   panel: <path d="M3 4.5h18v15H3zM9 4.5v15" />,
   tema: <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z" />,

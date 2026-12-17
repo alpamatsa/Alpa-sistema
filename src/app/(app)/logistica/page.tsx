@@ -17,15 +17,20 @@ export default async function LogisticaPage({ searchParams }: { searchParams: Pr
   const v = cleanQuery(sp.v) === "porhacer" ? "porhacer" : "terminados";
   const p = ["mes", "30", "90", "todo"].includes(cleanQuery(sp.p)) ? cleanQuery(sp.p) : "90";
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
-  const since = p === "mes" ? today.slice(0, 8) + "01" : p === "todo" ? "" : new Date(Date.parse(today) - Number(p) * 864e5).toISOString().slice(0, 10);
+  const mRaw = cleanQuery(sp.m);
+  const m = /^\d{4}-(0[1-9]|1[0-2])$/.test(mRaw) ? mRaw : "";
+  const until = m ? `${m}-${String(new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5)), 0)).getUTCDate()).padStart(2, "0")}` : "";
+  const since = m ? `${m}-01` : p === "mes" ? today.slice(0, 8) + "01" : p === "todo" ? "" : new Date(Date.parse(today) - Number(p) * 864e5).toISOString().slice(0, 10);
   const supabase = await createClient();
   let q = supabase.from("v_shipment_trips").select("trip_date,status,carrier_name,total_weight_kg,est_cost,final_cost,cost_used,charged_total,result").eq("status", "COMPLETADO").limit(2000);
   if (since) q = q.gte("trip_date", since);
+  if (until) q = q.lte("trip_date", until);
   const { data, error } = await q;
   let tq = supabase.from("v_shipment_trips").select("id,number,trip_date,status,carrier_name,stops,total_weight_kg,est_cost,final_cost,charged_total,result")
     .order("trip_date", { ascending: v === "porhacer", nullsFirst: false }).limit(200);
   tq = v === "porhacer" ? tq.in("status", ["APROBADO", "ENVIADO"]) : tq.eq("status", "COMPLETADO");
   if (v === "terminados" && since) tq = tq.gte("trip_date", since);
+  if (v === "terminados" && until) tq = tq.lte("trip_date", until);
   const { data: list, error: listErr } = await tq;
   const rows = (list ?? []) as Record<string, unknown>[];
   const trips = ((data ?? []) as T[]).map((t) => ({ ...t, est_cost: t.est_cost === null ? null : Number(t.est_cost), final_cost: t.final_cost === null ? null : Number(t.final_cost), cost_used: t.cost_used === null ? null : Number(t.cost_used), charged_total: t.charged_total === null ? null : Number(t.charged_total), result: t.result === null ? null : Number(t.result), total_weight_kg: t.total_weight_kg === null ? null : Number(t.total_weight_kg) }));
@@ -49,8 +54,8 @@ export default async function LogisticaPage({ searchParams }: { searchParams: Pr
     <div className="glass rounded-2xl p-4"><div className="text-xs text-muted">{label}</div>
       <div className={`mt-1 text-xl font-semibold ${tone === "neg" ? "text-danger" : tone === "pos" ? "text-emerald-600 dark:text-emerald-400" : ""}`}>{value}</div>
       {sub && <div className="mt-0.5 text-xs text-muted">{sub}</div>}</div>);
-  const tab = (k: string, l: string) => <Link key={k} href={`?p=${k}&v=${v}`} className={`chip text-sm ${p === k ? "font-semibold text-brand-fg" : "text-muted"}`}>{l}</Link>;
-  const vtab = (k: string, l: string) => <Link key={k} href={`?p=${p}&v=${k}`} className={`chip text-sm ${v === k ? "font-semibold text-brand-fg" : "text-muted"}`}>{l}</Link>;
+  const tab = (k: string, l: string) => <Link key={k} href={`?p=${k}&v=${v}`} className={`chip text-sm ${!m && p === k ? "font-semibold text-brand-fg" : "text-muted"}`}>{l}</Link>;
+  const vtab = (k: string, l: string) => <Link key={k} href={`?p=${p}&v=${k}${m ? `&m=${m}` : ""}`} className={`chip text-sm ${v === k ? "font-semibold text-brand-fg" : "text-muted"}`}>{l}</Link>;
   const fecha = (x: unknown) => (typeof x === "string" ? x.split("-").reverse().join("/") : "—");
   return (
     <div className="space-y-5">
@@ -61,7 +66,14 @@ export default async function LogisticaPage({ searchParams }: { searchParams: Pr
         <Link href="/logistica/fleteros" className="text-brand-fg underline">Fleteros y tarifas</Link>
         <Link href="/logistica/calculadora" className="text-brand-fg underline">Calculadora de envío</Link>
       </p>
-      <div className="flex flex-wrap gap-2">{tab("mes", "Este mes")}{tab("30", "30 días")}{tab("90", "90 días")}{tab("todo", "Todo")}</div>
+      <div className="flex flex-wrap items-center gap-2">{tab("mes", "Este mes")}{tab("30", "30 días")}{tab("90", "90 días")}{tab("todo", "Todo")}
+        <form method="get" className="flex items-center gap-2">
+          <input type="hidden" name="v" value={v} />
+          <label className="text-sm text-muted" htmlFor="m">Mes</label>
+          <input id="m" type="month" name="m" defaultValue={m} className={`field py-1 text-sm ${m ? "font-semibold" : ""}`} />
+          <button type="submit" className="btn-ghost text-sm">Filtrar</button>
+          {m && <Link href={`?p=${p}&v=${v}`} className="text-sm text-brand-fg underline">Quitar mes</Link>}
+        </form></div>
       {error ? <ErrorBox message={error.message} /> : (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -97,6 +109,7 @@ export default async function LogisticaPage({ searchParams }: { searchParams: Pr
                 </tbody>
               </TableShell>)}
           </section>
+          <h2 className="text-lg font-semibold">Costo por fletero{m ? ` · ${MES[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}` : ""}</h2>
           <TableShell>
             <thead><tr><th className={th}>Fletero</th><th className={`${th} text-right`}>Viajes</th><th className={`${th} text-right`}>Costo</th><th className={`${th} text-right`}>Resultado</th></tr></thead>
             <tbody>{carriers.map(([name, c]) => (

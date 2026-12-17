@@ -158,17 +158,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       {empty ? <p className="text-sm text-muted">No hay movimientos en este período.</p> : (
         <div className="grid gap-6 lg:grid-cols-2">
-          {canSales && <Panel title="Cantidad de ventas" note="Ventas emitidas en cada período.">
-            <GroupedBars labels={labels} width={480} showValues format={countFmt} series={[{ label: "Ventas", color: SERIES_COLORS.sales, values: salesCount }]} caption={`Cantidad de ventas por período (${periodText})`} />
-          </Panel>}
-          {canSales && <Panel title="Total y promedio de ventas" note="Venta neta total y promedio por venta de cada período, sin IVA.">
-            <Legend items={[{ label: "Total ventas", color: "#14A38B" }, { label: "Venta promedio", color: SERIES_COLORS.sales }]} />
-            <LineChart labels={labels} width={480} area series={[{ label: "Total ventas", color: "#14A38B", values: sales }, { label: "Venta promedio", color: SERIES_COLORS.sales, values: salesAvg }]} caption={`Total y promedio de ventas (${periodText})`} />
-          </Panel>}
           <Panel title={bucket === "year" ? "Año a año" : "Mes a mes"} note="Sin IVA. Compras y gastos van apilados para compararlos con las ventas.">
             <Legend items={active.map((l) => ({ label: l.label, color: l.color }))} />
             <GroupedBars labels={labels} width={480} series={active.map((l) => ({ label: l.label, color: l.color, values: l.values, group: l.key === "sales" ? undefined : "costos" }))} caption={`Ventas, compras y gastos por período (${periodText})`} />
           </Panel>
+          {canSales && <Panel title="Total y promedio de ventas" note="Venta neta total y promedio por venta de cada período, sin IVA.">
+            <Legend items={[{ label: "Total ventas", color: "#14A38B" }, { label: "Venta promedio", color: SERIES_COLORS.sales }]} />
+            <LineChart labels={labels} width={480} area series={[{ label: "Total ventas", color: "#14A38B", values: sales }, { label: "Venta promedio", color: SERIES_COLORS.sales, values: salesAvg }]} caption={`Total y promedio de ventas (${periodText})`} />
+          </Panel>}
+          {canSales && <Panel title="Cantidad de ventas" note="Ventas emitidas en cada período.">
+            <GroupedBars labels={labels} width={480} showValues format={countFmt} series={[{ label: "Ventas", color: SERIES_COLORS.sales, values: salesCount }]} caption={`Cantidad de ventas por período (${periodText})`} />
+          </Panel>}
           <Panel title="Tendencia acumulada" note="Cuánto se fue sumando en el período, sin IVA. Una línea que sube más rápido es un rubro que crece.">
             <Legend items={active.map((l) => ({ label: l.label, color: l.color }))} />
             <LineChart labels={labels} width={480} series={active.map((l) => ({ label: l.label, color: l.color, values: cumul(l.values) }))} caption={`Totales acumulados (${periodText})`} />

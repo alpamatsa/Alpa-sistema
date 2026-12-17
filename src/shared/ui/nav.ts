@@ -31,7 +31,6 @@ export const NAV_GROUPS: NavGroup[] = [
   ] },
   { label: "Sistema", items: [
     { label: "Usuarios y roles", href: "/usuarios", permission: "users.read", ready: true },
-    { label: "Importaciones", href: "/importaciones", permission: "imports.read", ready: false },
   ] },
 ];
 

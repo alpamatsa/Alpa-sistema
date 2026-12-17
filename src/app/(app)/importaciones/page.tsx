@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { STATUS_LABEL } from "@/modules/imports/actions";
+import { STATUS_LABEL } from "@/modules/imports/constants";
 import { getMyPermissions } from "@/shared/lib/permissions";
 import { createClient } from "@/shared/lib/supabase/server";
 import { ErrorBox, ListHeader, TableShell, td, th } from "@/shared/ui/list-kit";

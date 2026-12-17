@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CONCEPTS, STATUSES, STATUS_LABEL, addCostAction, removeCostAction, removeItemAction, setStatusAction, updateShipmentAction } from "@/modules/imports/actions";
+import { addCostAction, removeCostAction, removeItemAction, setStatusAction, updateShipmentAction } from "@/modules/imports/actions";
+import { CONCEPTS, STATUSES, STATUS_LABEL } from "@/modules/imports/constants";
 import { getMyPermissions } from "@/shared/lib/permissions";
 import { createClient } from "@/shared/lib/supabase/server";
 import { EditForm } from "@/shared/ui/edit-form";

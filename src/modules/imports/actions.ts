@@ -7,9 +7,7 @@ import { getMyPermissions } from "@/shared/lib/permissions";
 import { createClient } from "@/shared/lib/supabase/server";
 import type { FormState } from "@/shared/ui/edit-form";
 
-export const STATUSES = ["PEDIDO", "EN_PRODUCCION", "EN_TRANSITO", "EN_ADUANA", "EN_DEPOSITO", "CERRADO"] as const;
-export const STATUS_LABEL: Record<string, string> = { PEDIDO: "Pedido", EN_PRODUCCION: "En producción", EN_TRANSITO: "En tránsito", EN_ADUANA: "En aduana", EN_DEPOSITO: "En depósito", CERRADO: "Cerrado", CANCELADO: "Cancelado" };
-export const CONCEPTS: Record<string, string> = { FLETE_INTERNACIONAL: "Flete internacional", ADUANA: "Aranceles e impuestos de aduana", DESPACHANTE_PUERTO: "Despachante y gastos de puerto", FLETE_LOCAL: "Flete local hasta el depósito", OTRO: "Otros costos" };
+import { STATUSES } from "./constants";
 
 const uuid = (v: string) => /^[0-9a-f-]{36}$/i.test(v);
 const txt = (max: number) => z.string().trim().max(max).transform((v) => (v === "" ? null : v));

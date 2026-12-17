@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { moveProjectAction } from "@/modules/projects/actions";
 import { LabelChip, initials } from "@/shared/ui/project-chips";
@@ -16,6 +17,7 @@ const dueInfo = (iso: string | null) => {
 };
 
 export function Kanban({ stages, cards: initial, canMove }: { stages: KStage[]; cards: KCard[]; canMove: boolean }) {
+  const router = useRouter();
   const [cards, setCards] = useState(initial);
   const [over, setOver] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,9 +60,9 @@ export function Kanban({ stages, cards: initial, canMove }: { stages: KStage[]; 
                       onDragStart={(e) => { e.dataTransfer.setData("text/plain", c.id); e.dataTransfer.effectAllowed = "move"; }}
                       onDragOver={(e) => e.preventDefault()}
                       onDrop={(e) => { e.preventDefault(); e.stopPropagation(); const id = e.dataTransfer.getData("text/plain"); if (id && id !== c.id) drop(s.id, c.id, id); }}
-                      className="rounded-xl border border-line bg-raised/80 p-3 shadow-sm">
+                      onClick={() => router.push(`/obras/${c.id}`)} className="glow-card cursor-pointer rounded-xl border border-line bg-raised/80 p-3 shadow-sm">
                       {c.labels.length > 0 && <div className="mb-1.5 flex flex-wrap gap-1">{c.labels.map((l) => <LabelChip key={l.name} {...l} />)}</div>}
-                      <Link href={`/obras/${c.id}`} className="text-sm font-medium hover:underline">{c.title}</Link>
+                      <Link href={`/obras/${c.id}`} className="text-sm font-medium hover:underline" onClick={(e) => e.stopPropagation()}>{c.title}</Link>
                       {c.address && <p className="mt-0.5 truncate text-xs text-muted" title={c.address}>{c.address}</p>}
                       {(due || c.assignees.length > 0) && (
                         <div className="mt-2 flex items-center justify-between gap-2">

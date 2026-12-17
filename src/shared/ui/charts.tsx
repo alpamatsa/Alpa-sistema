@@ -23,16 +23,27 @@ export function Legend({ items }: { items: { label: string; color: string }[] })
   );
 }
 
-export type BarSeries = { label: string; color: string; values: number[] };
+export type BarSeries = { label: string; color: string; values: number[]; /** Series con el mismo grupo se dibujan apiladas en una sola columna. */ group?: string };
 
-/** Barras agrupadas por período (por ejemplo, meses). */
+/** Barras por período (por ejemplo, meses). Las series con el mismo `group` se apilan en una sola columna. */
 export function GroupedBars({ labels, series, caption }: { labels: string[]; series: BarSeries[]; caption: string }) {
   const W = 760, H = 280, L = 56, R = 8, T = 10, B = 28;
-  const all = series.flatMap((s) => s.values);
-  const max = niceMax(Math.max(0, ...all)), min = Math.min(0, ...all);
+  // Una columna por grupo (o por serie si no tiene grupo), en el orden en que aparecen.
+  const cols: BarSeries[][] = [];
+  const idx = new Map<string, number>();
+  for (const s of series) {
+    const key = s.group ?? `__${s.label}`;
+    if (!idx.has(key)) { idx.set(key, cols.length); cols.push([]); }
+    cols[idx.get(key)!].push(s);
+  }
+  const posTotal = (c: BarSeries[], i: number) => c.reduce((a, s) => a + Math.max(s.values[i] ?? 0, 0), 0);
+  const negTotal = (c: BarSeries[], i: number) => c.reduce((a, s) => a + Math.min(s.values[i] ?? 0, 0), 0);
+  const idxs = labels.map((_, i) => i);
+  const max = niceMax(Math.max(0, ...cols.flatMap((c) => idxs.map((i) => posTotal(c, i)))));
+  const min = Math.min(0, ...cols.flatMap((c) => idxs.map((i) => negTotal(c, i))));
   const lo = min < 0 ? -niceMax(-min) : 0;
   const y = (v: number) => T + (H - T - B) * (1 - (v - lo) / (max - lo));
-  const gw = (W - L - R) / labels.length, bw = Math.min(14, (gw * 0.8) / series.length);
+  const gw = (W - L - R) / labels.length, bw = Math.min(18, (gw * 0.8) / cols.length);
   const ticks = [0, 1, 2, 3, 4].map((i) => lo + ((max - lo) * i) / 4);
   return (
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={caption} className="h-auto w-full">
@@ -43,12 +54,18 @@ export function GroupedBars({ labels, series, caption }: { labels: string[]; ser
         </g>
       ))}
       {labels.map((lab, i) => {
-        const x0 = L + gw * i + (gw - bw * series.length) / 2;
+        const x0 = L + gw * i + (gw - bw * cols.length) / 2;
         return (
           <g key={lab}>
-            {series.map((s, j) => {
-              const v = s.values[i] ?? 0, top = y(Math.max(v, 0)), h = Math.abs(y(v) - y(0));
-              return <rect key={s.label} x={x0 + bw * j} y={top} width={bw - 1.5} height={Math.max(h, v ? 1 : 0)} rx={2} fill={s.color}><title>{`${lab} · ${s.label}: ${money(v)}`}</title></rect>;
+            {cols.map((c, j) => {
+              let up = 0, down = 0;
+              return c.map((s) => {
+                const v = s.values[i] ?? 0;
+                const from = v >= 0 ? up : down, to = from + v;
+                if (v >= 0) up = to; else down = to;
+                const top = y(Math.max(from, to)), h = Math.abs(y(from) - y(to));
+                return <rect key={`${j}-${s.label}`} x={x0 + bw * j} y={top} width={bw - 1.5} height={Math.max(h, v ? 1 : 0)} rx={c.length > 1 ? 1 : 2} fill={s.color}><title>{`${lab} · ${s.label}: ${money(v)}`}</title></rect>;
+              });
             })}
             <text x={L + gw * i + gw / 2} y={H - 8} textAnchor="middle" className="fill-muted" fontSize={10}>{lab}</text>
           </g>
@@ -69,7 +86,7 @@ export function HBars({ rows, color, caption }: { rows: { name: string; value: n
             <span className="min-w-0 truncate" title={r.name}>{r.name}</span>
             <span className="shrink-0 tabular-nums text-muted">{money(r.value)}</span>
           </div>
-          <div className="mt-1 h-2 rounded-full bg-line/60"><div className="h-2 rounded-full" style={{ width: `${Math.max(1.5, (r.value / max) * 100)}%`, background: color }} /></div>
+          <div className="mt-1 h-2 rounded-full bg-line/60"><div className="bar-glow h-2 rounded-full" style={{ width: `${Math.max(1.5, (r.value / max) * 100)}%`, background: color }} /></div>
         </li>
       ))}
     </ul>

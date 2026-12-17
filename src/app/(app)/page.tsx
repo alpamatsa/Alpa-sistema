@@ -145,9 +145,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </div>
 
       {empty ? <p className="text-sm text-muted">No hay movimientos en este período.</p> : (<>
-        <Panel title={bucket === "year" ? "Año a año" : "Mes a mes"} note="Importes en pesos, sin IVA. Las compras incluyen los comprobantes que tu usuario puede ver.">
+        <Panel title={bucket === "year" ? "Año a año" : "Mes a mes"} note="Importes en pesos, sin IVA. Compras y gastos van apilados para compararlos con las ventas. Las compras incluyen los comprobantes que tu usuario puede ver.">
           <Legend items={active.map((l) => ({ label: l.label, color: l.color }))} />
-          <GroupedBars labels={labels} series={active.map((l) => ({ label: l.label, color: l.color, values: l.values }))} caption={`Ventas, compras y gastos por período (${periodText})`} />
+          <GroupedBars labels={labels} series={active.map((l) => ({ label: l.label, color: l.color, values: l.values, group: l.key === "sales" ? undefined : "costos" }))} caption={`Ventas, compras y gastos por período (${periodText})`} />
         </Panel>
 
         <Panel title="Tendencia acumulada" note="Cuánto se fue sumando en el período, sin IVA. Sirve para ver el ritmo: una línea que sube más rápido es un rubro que crece.">

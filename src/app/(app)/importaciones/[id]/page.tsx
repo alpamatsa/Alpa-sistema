@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { addCostAction, removeCostAction, removeItemAction, setStatusAction, updateShipmentAction } from "@/modules/imports/actions";
+import { addCostAction, createProductFromItemAction, receiveStockAction, removeCostAction, removeItemAction, setStatusAction, updateShipmentAction } from "@/modules/imports/actions";
 import { CONCEPTS, STATUSES, STATUS_LABEL } from "@/modules/imports/constants";
 import { getMyPermissions } from "@/shared/lib/permissions";
 import { createClient } from "@/shared/lib/supabase/server";
@@ -22,15 +22,20 @@ export default async function ImportacionFicha({ params, searchParams }: { param
   if (!perms.has("purchases.read")) notFound();
   const canEdit = perms.has("purchases.update");
   const supabase = await createClient();
-  const [{ data: s }, { data: items }, { data: costs }] = await Promise.all([
+  const [{ data: s }, { data: items }, { data: costs }, { data: flags }] = await Promise.all([
     supabase.from("v_import_shipment_list").select("*").eq("id", id).maybeSingle(),
     supabase.from("v_import_item_costs").select("*").eq("shipment_id", id).order("line_no"),
     supabase.from("import_shipment_costs").select("*").eq("shipment_id", id).is("deleted_at", null).order("created_at"),
+    supabase.from("import_shipment_items").select("id,variant_id,stock_moved_at").eq("shipment_id", id).is("deleted_at", null),
   ]);
   if (!s) notFound();
   const { data: full } = await supabase.from("import_shipments").select("exchange_rate_source,notes,supplier_name_text").eq("id", id).maybeSingle();
   const rows = (items ?? []) as Record<string, unknown>[];
   const cs = (costs ?? []) as Record<string, unknown>[];
+  const flag = new Map((flags ?? []).map((f) => [f.id as string, f as { variant_id: string | null; stock_moved_at: string | null }]));
+  const canStock = perms.has("stock.create") && canEdit;
+  const toEnter = rows.filter((r) => flag.get(r.id as string)?.variant_id && !flag.get(r.id as string)?.stock_moved_at);
+  const unlinked = rows.filter((r) => !flag.get(r.id as string)?.variant_id);
   const goodsArs = rows.reduce((a, r) => a + Number(r.goods_ars ?? 0), 0);
   const costsArs = cs.reduce((a, c) => a + Number(c.amount) * Number(c.exchange_rate ?? 1), 0);
   const landed = rows.reduce((a, r) => a + Number(r.landed_total_ars ?? 0), 0);
@@ -81,7 +86,11 @@ export default async function ImportacionFicha({ params, searchParams }: { param
             <th className={`${th} text-right`}>Mercadería (ARS)</th><th className={`${th} text-right`}>Costos asignados</th><th className={`${th} text-right`}>Costo final unitario</th>{canEdit && <th className={th}></th>}</tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={r.id as string} className="border-t border-line">
-              <td className={td}>{r.code_text ? <span className="mr-2 font-mono text-xs text-muted">{r.code_text as string}</span> : null}{r.description as string}</td>
+              <td className={td}>{r.code_text ? <span className="mr-2 font-mono text-xs text-muted">{r.code_text as string}</span> : null}{r.description as string}
+                {!flag.get(r.id as string)?.variant_id && (perms.has("products.create") && canEdit
+                  ? <form action={createProductFromItemAction.bind(null, id, r.id as string)} className="mt-1"><button type="submit" className="text-xs text-brand-fg underline">Crear producto</button></form>
+                  : <span className="chip ml-2">sin producto</span>)}
+                {flag.get(r.id as string)?.stock_moved_at && <span className="chip ml-2">en stock</span>}</td>
               <td className={`${td} text-right`}>{n(r.quantity, 4)}</td><td className={`${td} text-right`}>{n(r.unit_price)}</td><td className={`${td} text-right`}>{n(r.fob_total)}</td>
               <td className={`${td} text-right`}>{ars(r.goods_ars)}</td><td className={`${td} text-right`}>{ars(r.allocated_costs_ars)}</td>
               <td className={`${td} text-right font-medium`}>{r.landed_unit_ars === null ? "—" : `$ ${n(r.landed_unit_ars)}`}</td>
@@ -123,6 +132,26 @@ export default async function ImportacionFicha({ params, searchParams }: { param
           </form>
         )}
       </section>
+
+      {(status === "EN_DEPOSITO" || status === "CERRADO") && (
+        <section className={section}>
+          <h2 className="text-base font-semibold">Ingreso a stock · Depósito Escobar</h2>
+          {toEnter.length === 0 && unlinked.length === 0 && <p className="text-sm text-muted">{s.item_count ? "Todo el stock de esta importación ya está ingresado." : "No hay productos cargados."}</p>}
+          {toEnter.length > 0 && (
+            <>
+              <p className="text-sm text-muted">Esto va a sumar al Depósito Escobar:</p>
+              <ul className="space-y-0.5 text-sm">{toEnter.map((r) => <li key={r.id as string}><span className="font-medium tabular-nums">{n(r.quantity, 4)}</span> × {r.description as string}</li>)}</ul>
+            </>
+          )}
+          {unlinked.length > 0 && <p className="text-sm text-amber-700 dark:text-amber-300">{unlinked.length} {unlinked.length === 1 ? "renglón no tiene" : "renglones no tienen"} producto vinculado y no van a sumar hasta que los crees o los vincules con “Crear producto”.</p>}
+          {toEnter.length > 0 && (canStock ? (
+            <form action={receiveStockAction.bind(null, id)} className="space-y-3">
+              <label className="flex items-start gap-2 rounded-xl border border-line p-3 text-sm"><input type="checkbox" name="confirm" className="mt-0.5 h-4 w-4" />Confirmo que estas cantidades llegaron al Depósito Escobar. Se registran como movimientos de entrada y no se pueden borrar (un error se corrige con una salida).</label>
+              <button type="submit" className="btn-primary">Ingresar a stock</button>
+            </form>
+          ) : <p className="text-sm text-muted">Tu usuario no tiene permiso para ingresar stock.</p>)}
+        </section>
+      )}
 
       {canEdit && status !== "CANCELADO" && (
         <form action={setStatusAction.bind(null, id, "CANCELADO")} className={section}>

@@ -107,3 +107,30 @@ export async function removeCostAction(shipmentId: string, costId: string): Prom
   await supabase.from("import_shipment_costs").update({ deleted_at: new Date().toISOString() }).eq("id", costId).eq("shipment_id", shipmentId);
   revalidatePath(`/importaciones/${shipmentId}`);
 }
+
+/** Crea el producto (en estado "por revisar") a partir de un renglón de descripción libre y lo vincula. */
+export async function createProductFromItemAction(shipmentId: string, itemId: string): Promise<void> {
+  if (!uuid(shipmentId) || !uuid(itemId)) return;
+  const perms = await getMyPermissions();
+  const fail = (m: string) => redirect(`/importaciones/${shipmentId}?err=${encodeURIComponent(m)}`);
+  if (!perms.has("products.create") || !perms.has("purchases.update")) return fail("Tu usuario no tiene permiso para crear productos.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("create_product_from_import_item", { p_item: itemId });
+  if (error) return fail(error.message.slice(0, 160));
+  revalidatePath(`/importaciones/${shipmentId}`);
+  revalidatePath("/productos");
+}
+
+/** Ingresa al Depósito Escobar los productos vinculados que todavía no entraron (con confirmación). */
+export async function receiveStockAction(shipmentId: string, fd: FormData): Promise<void> {
+  if (!uuid(shipmentId)) return;
+  const perms = await getMyPermissions();
+  const fail = (m: string) => redirect(`/importaciones/${shipmentId}?err=${encodeURIComponent(m)}`);
+  if (!perms.has("stock.create") || !perms.has("purchases.update")) return fail("Tu usuario no tiene permiso para ingresar stock.");
+  if (fd.get("confirm") !== "on") return fail("Tildá la confirmación para ingresar el stock.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("receive_import_shipment", { p_id: shipmentId });
+  if (error) return fail(error.message.slice(0, 160));
+  revalidatePath(`/importaciones/${shipmentId}`);
+  revalidatePath("/stock");
+}

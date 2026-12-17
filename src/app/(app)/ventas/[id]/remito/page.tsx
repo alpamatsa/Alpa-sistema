@@ -16,10 +16,11 @@ export default async function NuevoRemito({ params, searchParams }: { params: Pr
   const perms = await getMyPermissions();
   if (!perms.has("sales.read") || !(perms.has("logistics.create") || perms.has("sales.update"))) notFound();
   const supabase = await createClient();
-  const [{ data: s }, { data: lines }, { data: del }] = await Promise.all([
+  const [{ data: s }, { data: lines }, { data: del }, { data: whs }] = await Promise.all([
     supabase.from("v_sale_list").select("id,number,customer_id,customer_name,status").eq("id", id).maybeSingle(),
     supabase.from("sale_lines").select("id,line_no,code_text,description,quantity").eq("sale_id", id).order("line_no"),
     supabase.from("v_sale_line_delivery").select("sale_line_id,delivered").eq("sale_id", id),
+    supabase.from("warehouses").select("id,code,name").eq("is_active", true).order("sort_order"),
   ]);
   if (!s) notFound();
   const done = new Map((del ?? []).map((d) => [String(d.sale_line_id), Number(d.delivered)]));
@@ -47,6 +48,9 @@ export default async function NuevoRemito({ params, searchParams }: { params: Pr
         <section className="glass grid gap-4 rounded-2xl p-5 sm:grid-cols-2">
           <label className="space-y-1.5 text-sm font-medium">Fecha<input type="date" name="issue_date" defaultValue={today} className={inp} /></label>
           <label className="space-y-1.5 text-sm font-medium">Total de bultos<input name="packages" inputMode="numeric" className={inp} /></label>
+          <label className="space-y-1.5 text-sm font-medium">Sale del depósito
+            <select name="warehouse" defaultValue={(whs ?? []).find((w) => w.code === "escobar")?.id as string | undefined} className={inp}>{(whs ?? []).map((w) => <option key={w.id as string} value={w.id as string}>{w.name as string}</option>)}</select>
+          </label>
           <label className="space-y-1.5 text-sm font-medium sm:col-span-2">Domicilio de entrega<input name="address" defaultValue={address} className={inp} /></label>
           <label className="space-y-1.5 text-sm font-medium sm:col-span-2">Contacto<input name="contact" defaultValue={contact} className={inp} /></label>
           <label className="space-y-1.5 text-sm font-medium sm:col-span-2">Observaciones<textarea name="notes" rows={2} className={inp} /></label>

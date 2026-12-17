@@ -31,6 +31,7 @@ export async function createRemitoAction(saleId: string, fd: FormData): Promise<
     p_sale_id: saleId, p_issue_date: /^\d{4}-\d{2}-\d{2}$/.test(dateRaw) ? dateRaw : null,
     p_address: text(fd, "address", 300), p_contact: text(fd, "contact", 200),
     p_packages: /^\d+$/.test(pk) ? Number(pk) : null, p_notes: text(fd, "notes", 1000), p_lines: lines,
+    p_warehouse: /^[0-9a-f-]{36}$/i.test(text(fd, "warehouse", 36)) ? text(fd, "warehouse", 36) : null,
   });
   if (error) back(error.message.slice(0, 220));
   revalidatePath(`/ventas/${saleId}`);

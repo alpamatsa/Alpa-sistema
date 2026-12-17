@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getMyPermissions } from "@/shared/lib/permissions";
 import { createClient } from "@/shared/lib/supabase/server";
+import { storePurchaseFile } from "./file";
 
 export type PurchaseState = { error: string | null };
 
@@ -38,5 +39,12 @@ export async function createPurchaseAction(_prev: PurchaseState, fd: FormData): 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("create_purchase", { p: { ...d, exchange_rate: d.exchange_rate.replace(",", ".") } });
   if (error) return { error: error.message };
-  redirect(`/compras/${(data as { id: string }).id}`);
+  const id = (data as { id: string }).id;
+  const file = fd.get("file");
+  let q = "";
+  if (file instanceof File && file.size > 0) {
+    const err = await storePurchaseFile(id, file);
+    if (err) q = `?archivo=${encodeURIComponent(err.slice(0, 160))}`;
+  }
+  redirect(`/compras/${id}${q}`);
 }

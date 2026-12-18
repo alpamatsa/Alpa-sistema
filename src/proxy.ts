@@ -33,7 +33,7 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-// /api/v1 se autentica con API keys, no con cookies de sesion.
+// /api/v1 se autentica con API keys, no con cookies de sesion. Las imagenes publicas (logo, iconos) no exigen sesion: el login las necesita.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/v1).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/v1|.*\\.(?:png|jpg|jpeg|svg|webp|ico)$).*)"],
 };

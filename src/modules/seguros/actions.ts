@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getMyPermissions } from "@/shared/lib/permissions";
 import { createClient } from "@/shared/lib/supabase/server";
+import { parsePolicyText, type ParsedPolicy } from "./pdf-parse";
 import type { FormState } from "@/shared/ui/edit-form";
 
 const uuid = (v: string) => /^[0-9a-f-]{36}$/i.test(v);
@@ -223,4 +224,52 @@ export async function setWorkflowAction(id: string, workflow: string): Promise<v
   const supabase = await createClient();
   await supabase.from("insurance_policies").update({ workflow }).eq("id", id).in("workflow", ["solicitada", "en_tramite"]);
   revalidatePath(`/seguros/${id}`); revalidatePath("/seguros");
+}
+
+/** Lee el PDF de la póliza y devuelve los datos que encuentra, para completar el formulario. No guarda nada. */
+export async function parsePolicyPdfAction(fd: FormData): Promise<{ error: string | null; data: ParsedPolicy | null }> {
+  if (!(await getMyPermissions()).has("insurance.update")) return { error: "Tu usuario no tiene permiso para crear seguros.", data: null };
+  const file = fd.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "Elegí un archivo.", data: null };
+  if (file.size > MAX_FILE) return { error: "El archivo pesa más de 4 MB.", data: null };
+  if (!/\.pdf$/i.test(file.name)) return { error: "Solo se pueden leer PDF. Podés cargar los datos a mano.", data: null };
+  try {
+    const { getDocumentProxy, extractText } = await import("unpdf");
+    const pdf = await getDocumentProxy(new Uint8Array(await file.arrayBuffer()));
+    const { text } = await extractText(pdf, { mergePages: true });
+    const data = parsePolicyText(text);
+    if (Object.keys(data).length === 0) return { error: "No pude reconocer datos en este PDF. Completalos a mano.", data: null };
+    return { error: null, data };
+  } catch {
+    return { error: "No pude leer el PDF. Completá los datos a mano.", data: null };
+  }
+}
+
+/** Elimina un seguro de la lista (queda guardado en el historial, no se borra de la base). */
+export async function deletePolicyAction(id: string, fd: FormData): Promise<void> {
+  if (!uuid(id) || !(await getMyPermissions()).has("insurance.update")) return;
+  if (fd.get("confirm") !== "on") redirect(`/seguros/${id}?err=${encodeURIComponent("Tildá la confirmación para eliminar el seguro.")}`);
+  const supabase = await createClient();
+  await supabase.from("insurance_policies").update({ deleted_at: new Date().toISOString() }).eq("id", id);
+  revalidatePath("/seguros");
+  redirect("/seguros");
+}
+
+// ===== Barrios =====
+const place = z.object({
+  name: z.string().trim().min(1, "Poné el nombre del barrio.").max(120), cuit: digits("CUIT", [11]),
+  min_sum_insured: dec("Suma mínima"), requirements: txt(2000),
+});
+const readPlace = (fd: FormData) => place.safeParse(Object.fromEntries(Object.keys(place.shape).map((k) => [k, String(fd.get(k) ?? "")])));
+
+export async function savePlaceAction(id: string | null, _p: FormState, fd: FormData): Promise<FormState> {
+  if (!(await getMyPermissions()).has("insurance.update")) return { error: "Tu usuario no tiene permiso para editar barrios.", ok: false };
+  const parsed = readPlace(fd);
+  if (!parsed.success) return { error: parsed.error.issues[0].message, ok: false };
+  const row = { ...parsed.data, requires_no_repeat: fd.get("requires_no_repeat") === "on" };
+  const supabase = await createClient();
+  const { error } = id && uuid(id) ? await supabase.from("insurance_places").update(row).eq("id", id) : await supabase.from("insurance_places").insert(row);
+  if (error) return { error: error.code === "23505" ? "Ya hay un barrio con ese nombre." : "No se pudo guardar.", ok: false };
+  revalidatePath("/seguros/barrios"); revalidatePath("/seguros/nueva");
+  return { error: null, ok: true };
 }

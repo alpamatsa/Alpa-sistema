@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { setWorkflowAction, addInsuredAction, addNoRepeatAction, removeInsuredAction, removeNoRepeatAction, updatePolicyAction } from "@/modules/seguros/actions";
+import { deletePolicyAction, setWorkflowAction, addInsuredAction, addNoRepeatAction, removeInsuredAction, removeNoRepeatAction, updatePolicyAction } from "@/modules/seguros/actions";
 import { STATUS_CLASS, STATUS_LABEL, ars, dash, date, fmtCuit } from "@/modules/seguros/constants";
 import { getMyPermissions } from "@/shared/lib/permissions";
 import { createClient } from "@/shared/lib/supabase/server";
 import { CopyButton } from "@/shared/ui/copy-button";
-import { EditForm } from "@/shared/ui/edit-form";
+import { Confirm, EditForm } from "@/shared/ui/edit-form";
 import { TableShell, td, th } from "@/shared/ui/list-kit";
 import { WorkerPicker } from "@/shared/ui/worker-picker";
 import { PolicyFields } from "../policy-fields";
@@ -13,8 +13,9 @@ import { PolicyFields } from "../policy-fields";
 type R = Record<string, string | number | null>;
 const section = "glass space-y-3 rounded-2xl p-5";
 
-export default async function SeguroFicha({ params }: { params: Promise<{ id: string }> }) {
+export default async function SeguroFicha({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string }> }) {
   const { id } = await params;
+  const { err } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const perms = await getMyPermissions();
   if (!perms.has("insurance.read")) notFound();
@@ -148,6 +149,18 @@ export default async function SeguroFicha({ params }: { params: Promise<{ id: st
           <PolicyFields v={full as R} insurers={(ins ?? []).map((i) => [i.id as string, i.name as string])} places={(pl ?? []).map((i) => [i.id as string, i.name as string])} />
         </EditForm>
       ) : null}
+
+      {canEdit && (
+        <section className={`${section} border border-red-500/30`}>
+          <h2 className="text-base font-semibold">Eliminar seguro</h2>
+          <p className="text-sm text-muted">Sale de la lista y de los avisos. Queda registrado en el historial de cambios y se puede recuperar pidiéndolo.</p>
+          {err && <p role="alert" className="text-sm text-danger">{err}</p>}
+          <form action={deletePolicyAction.bind(null, id)} className="space-y-3">
+            <Confirm name="confirm" label={`Confirmo que quiero eliminar el seguro de ${p.site_name} (${date(p.valid_from)} al ${date(p.valid_to)}).`} />
+            <button className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">Eliminar seguro</button>
+          </form>
+        </section>
+      )}
     </div>
   );
 }

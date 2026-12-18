@@ -7,6 +7,7 @@ import { PurchaseLinesField } from "@/shared/ui/purchase-lines";
 import { PurchaseChargesField, type Charge, type ChargeConcept } from "@/shared/ui/purchase-charges";
 import { AmountRows } from "@/shared/ui/amount-rows";
 import { FileUpload } from "./file-upload";
+import { ReceiveForm } from "./receive-form";
 import { Area, Card, Check, Confirm, EditForm, Field, Pick } from "@/shared/ui/edit-form";
 
 const KIND: Record<string, string> = { invoice: "Factura", credit_note: "Nota de crédito", debit_note: "Nota de débito", internal: "Comprobante interno" };
@@ -23,13 +24,15 @@ export default async function CompraFicha({ params, searchParams }: { params: Pr
   if (!perms.has("purchases.read")) notFound();
   const canEdit = perms.has("purchases.update");
   const supabase = await createClient();
-  const [{ data: d }, { data: cats }, { data: pl }, { data: fileRow }, { data: cc }, { data: ch }] = await Promise.all([
+  const [{ data: d }, { data: cats }, { data: pl }, { data: fileRow }, { data: cc }, { data: ch }, { data: rc }, { data: whs }] = await Promise.all([
     supabase.from("v_purchase_document_list").select("*").eq("id", id).maybeSingle(),
     supabase.from("party_categories").select("id,name").order("name"),
     supabase.from("purchase_document_lines").select("id,variant_id,description,quantity,unit_cost,discount_pct,vat_rate,product_variants(code)").eq("document_id", id).is("deleted_at", null).order("line_no"),
     supabase.from("purchase_documents").select("file_name,file_path").eq("id", id).maybeSingle(),
     supabase.from("purchase_charge_concepts").select("code,kind,label").eq("is_active", true).order("kind").order("sort_order"),
     supabase.from("purchase_document_charges").select("concept,amount").eq("document_id", id).is("deleted_at", null).order("line_no"),
+    supabase.from("v_purchase_line_receipts").select("line_id,received").eq("document_id", id),
+    supabase.from("warehouses").select("id,name").order("name"),
   ]);
   if (!d) notFound();
   const sum = ["net_untaxed", "net_exempt", "net_taxed", "vat_2_5", "vat_5", "vat_10_5", "vat_21", "vat_27", "perc_vat", "perc_iibb", "other_taxes", "interest"].reduce((a, k) => a + Number(d[k] ?? 0), 0);
@@ -56,6 +59,14 @@ export default async function CompraFicha({ params, searchParams }: { params: Pr
           : <p className="text-sm text-muted">Todavía no hay archivo adjunto. PDF, JPG o PNG de hasta 4 MB.</p>}
         {(canEdit || perms.has("purchases.create")) && <FileUpload docId={id} hasFile={!!fileRow?.file_path} />}
       </section>
+      {canEdit && d.doc_kind !== "credit_note" && (pl ?? []).some((l) => l.variant_id) && (
+        <section className="glass space-y-3 rounded-2xl p-5">
+          <h2 className="text-base font-semibold">Recepción de mercadería</h2>
+          <ReceiveForm docId={id} warehouses={(whs ?? []) as { id: string; name: string }[]} today={new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" })}
+            lines={(pl ?? []).filter((l) => l.variant_id).map((l) => ({ id: l.id as string, code: ((l.product_variants as unknown as { code: string } | null)?.code) ?? "", description: l.description as string,
+              ordered: Number(l.quantity), received: Number((rc ?? []).find((r) => r.line_id === l.id)?.received ?? 0) }))} />
+        </section>
+      )}
       <EditForm action={updatePurchaseAction.bind(null, id)} backHref="/compras">
         <fieldset disabled={!canEdit} className="space-y-5">
           <Card title="Comprobante">

@@ -94,14 +94,16 @@ export default async function SeguroFicha({ params, searchParams }: { params: Pr
         </section>
       )}
 
-      <section className={section}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold">Mensaje para WhatsApp</h2>
-          <CopyButton text={message} />
-        </div>
-        <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-xl border border-line p-3 text-sm">{message}</pre>
-        <p className="text-xs text-muted">Se arma con los datos de esta ficha. Si la nómina no está cargada, el mensaje sale sin la lista de personas.</p>
-      </section>
+      {(p.status === "solicitada" || p.status === "en_tramite") && (
+        <section className={section}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-base font-semibold">Mensaje para WhatsApp</h2>
+            <CopyButton text={message} />
+          </div>
+          <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-xl border border-line p-3 text-sm">{message}</pre>
+          <p className="text-xs text-muted">Se arma con los datos de esta ficha. Si la nómina no está cargada, el mensaje sale sin la lista de personas.</p>
+        </section>
+      )}
 
       <section className={section}>
         <h2 className="text-base font-semibold">Nómina {workers.length ? `(${workers.length})` : ""}</h2>

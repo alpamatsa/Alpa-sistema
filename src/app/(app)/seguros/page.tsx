@@ -27,8 +27,8 @@ export default async function SegurosPage({ searchParams }: { searchParams: Prom
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <ListHeader title="Seguros" total={error ? null : count ?? 0}
-          subtitle="Seguros de accidentes personales de los colocadores, por obra y fecha. Tocá una obra para ver la nómina, copiar el mensaje de WhatsApp o renovar. Cuando le quedan 3 días o menos, figura como “Por vencer”." />
-        {canCreate && <Link href="/seguros/nueva" className="btn-primary">Nuevo seguro</Link>}
+          subtitle="Seguros de accidentes personales de los colocadores, por obra y fecha. “Solicitar seguro” arma el pedido con el mensaje para WhatsApp; “Crear seguro” registra el que ya emitió la aseguradora, con su PDF. Tocá una obra para ver la nómina o el mensaje. Cuando le quedan 3 días o menos, figura como “Por vencer”." />
+        {canCreate && <div className="flex gap-2"><Link href="/seguros/nueva" className="btn-ghost">Solicitar seguro</Link><Link href="/seguros/emitir" className="btn-primary">Crear seguro</Link></div>}
       </div>
       <div className="flex flex-wrap gap-2 text-xs">
         <Link href="?" className={`chip ${!estado ? "text-brand-fg" : ""}`}>Todos · {all?.length ?? 0}</Link>

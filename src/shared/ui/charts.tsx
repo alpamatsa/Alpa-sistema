@@ -66,8 +66,8 @@ export function GroupedBars({ labels, series, caption, width = 760, format = mon
                 const top = y(Math.max(from, to)), h = Math.abs(y(from) - y(to));
                 return (
                   <g key={`${j}-${s.label}`}>
-                    <rect x={x0 + bw * j} y={top} width={bw - 1.5} height={Math.max(h, v ? 1 : 0)} rx={c.length > 1 ? 1 : 2} fill={s.color}><title>{`${lab} · ${s.label}: ${format(v)}`}</title></rect>
-                    {showValues && c.length === 1 && v > 0 && <text x={x0 + bw * j + (bw - 1.5) / 2} y={top - 4} textAnchor="middle" className="fill-fg" fontSize={10} fontWeight={600}>{format(v)}</text>}
+                    <rect className="chart-bar" style={{ animationDelay: `${Math.min(i * 40, 900) + j * 60}ms` }} x={x0 + bw * j} y={top} width={bw - 1.5} height={Math.max(h, v ? 1 : 0)} rx={c.length > 1 ? 1 : 2} fill={s.color}><title>{`${lab} · ${s.label}: ${format(v)}`}</title></rect>
+                    {showValues && c.length === 1 && v > 0 && <text x={x0 + bw * j + (bw - 1.5) / 2} y={top - 4} textAnchor="middle" className="fill-fg chart-fade" style={{ animationDelay: `${Math.min(i * 40, 900) + 450}ms` }} fontSize={10} fontWeight={600}>{format(v)}</text>}
                   </g>
                 );
               });
@@ -85,13 +85,13 @@ export function HBars({ rows, color, caption }: { rows: { name: string; value: n
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
     <ul className="space-y-2.5" aria-label={caption}>
-      {rows.map((r) => (
+      {rows.map((r, idx) => (
         <li key={r.name} className="text-sm">
           <div className="flex items-baseline justify-between gap-3">
             <span className="min-w-0 truncate" title={r.name}>{r.name}</span>
             <span className="shrink-0 tabular-nums text-muted">{money(r.value)}</span>
           </div>
-          <div className="mt-1 h-2 rounded-full bg-line/60"><div className="bar-glow h-2 rounded-full" style={{ width: `${Math.max(1.5, (r.value / max) * 100)}%`, background: color }} /></div>
+          <div className="mt-1 h-2 rounded-full bg-line/60"><div className="bar-glow chart-hbar h-2 rounded-full" style={{ width: `${Math.max(1.5, (r.value / max) * 100)}%`, background: color, animationDelay: `${idx * 70}ms` }} /></div>
         </li>
       ))}
     </ul>
@@ -119,9 +119,9 @@ export function LineChart({ labels, series, caption, width = 760, area = false, 
       {labels.map((lab, i) => i % step === 0 && <text key={lab + i} x={x(i)} y={H - 8} textAnchor="middle" className="fill-muted" fontSize={10}>{lab}</text>)}
       {series.map((s) => (
         <g key={s.label}>
-          {area && s.values.length > 1 && <polygon fill={s.color} fillOpacity={0.22} points={`${x(0)},${y(0)} ${s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} ${x(s.values.length - 1)},${y(0)}`} />}
-          <polyline fill="none" stroke={s.color} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />
-          {labels.length <= 24 && s.values.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={3} fill={s.color}><title>{`${labels[i]} · ${s.label}: ${format(v)}`}</title></circle>)}
+          {area && s.values.length > 1 && <polygon className="chart-fade" style={{ animationDelay: "700ms" }} fill={s.color} fillOpacity={0.22} points={`${x(0)},${y(0)} ${s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} ${x(s.values.length - 1)},${y(0)}`} />}
+          <polyline className="chart-line" pathLength={1} fill="none" stroke={s.color} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />
+          {labels.length <= 24 && s.values.map((v, i) => <circle key={i} className="chart-dot" style={{ animationDelay: `${300 + (i / Math.max(1, labels.length - 1)) * 900}ms` }} cx={x(i)} cy={y(v)} r={3} fill={s.color}><title>{`${labels[i]} · ${s.label}: ${format(v)}`}</title></circle>)}
         </g>
       ))}
     </svg>
@@ -150,8 +150,8 @@ export function Donut({ rows, hole = 0.62, centerLabel, caption, max = 6, format
   return (
     <div className="flex flex-wrap items-center gap-5">
       <svg viewBox="0 0 200 200" role="img" aria-label={caption} className="h-44 w-44 shrink-0">
-        {arcs.map((a) => <path key={a.name} d={a.d} fill={a.color} stroke="rgba(255,255,255,0.55)" strokeWidth={1}><title>{`${a.name}: ${format(a.value)} (${((a.value / total) * 100).toFixed(1)} %)`}</title></path>)}
-        {hole > 0 && centerLabel && <text x={C} y={C + 5} textAnchor="middle" className="fill-fg" fontSize={15} fontWeight={600}>{centerLabel}</text>}
+        {arcs.map((a, i) => <path key={a.name} className="chart-slice" style={{ animationDelay: `${i * 90}ms` }} d={a.d} fill={a.color} stroke="rgba(255,255,255,0.55)" strokeWidth={1}><title>{`${a.name}: ${format(a.value)} (${((a.value / total) * 100).toFixed(1)} %)`}</title></path>)}
+        {hole > 0 && centerLabel && <text x={C} y={C + 5} textAnchor="middle" className="fill-fg chart-fade" style={{ animationDelay: "500ms" }} fontSize={15} fontWeight={600}>{centerLabel}</text>}
       </svg>
       <ul className="min-w-0 flex-1 space-y-1.5 text-sm">
         {parts.map((p) => (

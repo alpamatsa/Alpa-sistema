@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { VAT_RATES, lineNet, money, quoteTotals } from "@/modules/quotes/calc";
 import { ComboBox } from "@/shared/ui/combo-box";
 
@@ -14,17 +14,18 @@ export const linesPayload = (ls: PLine[]) => ls.filter((l) => l.description.trim
 }));
 
 /** Renglones de producto de una compra: se eligen de la lista de productos o se escribe una descripcion libre. */
-export function PurchaseLines({ lines, onChange, noVat, sale }: { lines: PLine[]; onChange: (l: PLine[]) => void; noVat?: boolean; sale?: boolean }) {
+export function PurchaseLines({ lines, onChange, noVat, sale, lineDiscount, hideTotals, children }: { lines: PLine[]; onChange: (l: PLine[]) => void; noVat?: boolean; sale?: boolean; lineDiscount?: boolean; hideTotals?: boolean; children?: ReactNode }) {
   const [next, setNext] = useState(() => Math.max(0, ...lines.map((l) => l.key)) + 1);
   const upd = (key: number, patch: Partial<PLine>) => onChange(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  const parsed = useMemo(() => lines.map((l) => ({ quantity: num(l.quantity), unitPrice: num(l.unitCost), discountPct: sale ? num(l.discountPct) : 0, vatRate: noVat ? 0 : l.vatRate })), [lines, noVat, sale]);
+  const disc = !!(sale || lineDiscount);
+  const parsed = useMemo(() => lines.map((l) => ({ quantity: num(l.quantity), unitPrice: num(l.unitCost), discountPct: disc ? num(l.discountPct) : 0, vatRate: noVat ? 0 : l.vatRate })), [lines, noVat, disc]);
   const totals = useMemo(() => quoteTotals(parsed), [parsed]);
   const lbl = "block space-y-1.5 text-sm font-medium";
 
   return (
     <div className="space-y-3 sm:col-span-2">
       {lines.map((l, i) => (
-        <div key={l.key} className={`grid items-end gap-2 rounded-xl border border-line p-3 ${sale ? "lg:grid-cols-[minmax(0,1fr)_5.5rem_8rem_5rem_5.5rem_8rem_2.5rem]" : "lg:grid-cols-[minmax(0,1fr)_5.5rem_8rem_5.5rem_8rem_2.5rem]"}`}>
+        <div key={l.key} className={`grid items-end gap-2 rounded-xl border border-line p-3 ${disc ? "lg:grid-cols-[minmax(0,1fr)_5.5rem_8rem_5rem_5.5rem_8rem_2.5rem]" : "lg:grid-cols-[minmax(0,1fr)_5.5rem_8rem_5.5rem_8rem_2.5rem]"}`}>
           <label className={lbl}>{i === 0 ? "Producto o descripción" : <span className="sr-only">Producto o descripción</span>}
             <ComboBox<Product> endpoint="/api/buscar/productos" value={l.description} placeholder="Buscar producto o escribir una descripción…"
               onText={(v) => onChange(lines.map((x) => (x.key === l.key ? { ...x, description: v, variantId: null, code: "" } : x)))}
@@ -35,7 +36,7 @@ export function PurchaseLines({ lines, onChange, noVat, sale }: { lines: PLine[]
           </label>
           <label className={lbl}>{i === 0 ? "Cantidad" : <span className="sr-only">Cantidad</span>}<input inputMode="decimal" value={l.quantity} onChange={(e) => upd(l.key, { quantity: e.target.value })} className="field w-full text-right font-normal" /></label>
           <label className={lbl}>{i === 0 ? (sale ? "Precio unitario" : "Costo unitario") : <span className="sr-only">Precio o costo unitario</span>}<input inputMode="decimal" value={l.unitCost} placeholder="0,00" onChange={(e) => upd(l.key, { unitCost: e.target.value })} className="field w-full text-right font-normal" /></label>
-          {sale && <label className={lbl}>{i === 0 ? "% Bonif." : <span className="sr-only">Bonificación</span>}<input inputMode="decimal" value={l.discountPct} onChange={(e) => upd(l.key, { discountPct: e.target.value })} className="field w-full text-right font-normal" /></label>}
+          {disc && <label className={lbl}>{i === 0 ? (sale ? "% Bonif." : "% Desc.") : <span className="sr-only">Bonificación</span>}<input inputMode="decimal" value={l.discountPct} onChange={(e) => upd(l.key, { discountPct: e.target.value })} className="field w-full text-right font-normal" /></label>}
           <label className={lbl}>{i === 0 ? "IVA" : <span className="sr-only">IVA</span>}
             <select disabled={noVat} value={noVat ? 0 : l.vatRate} onChange={(e) => upd(l.key, { vatRate: Number(e.target.value) })} className="field w-full font-normal">
               {VAT_RATES.map((v) => <option key={v} value={v}>{String(v).replace(".", ",")}%</option>)}</select></label>
@@ -44,11 +45,14 @@ export function PurchaseLines({ lines, onChange, noVat, sale }: { lines: PLine[]
         </div>
       ))}
       <button type="button" className="btn-ghost" onClick={() => { onChange([...lines, blankLine(next)]); setNext(next + 1); }}>Agregar producto</button>
-      <dl className="ml-auto max-w-sm space-y-1 text-sm">
-        <div className="flex justify-between"><dt className="text-muted">Neto</dt><dd>$ {money(totals.net)}</dd></div>
-        {totals.byVat.filter(([r]) => r > 0).map(([r, v]) => <div key={r} className="flex justify-between"><dt className="text-muted">IVA {String(r).replace(".", ",")}%</dt><dd>$ {money(v.vat)}</dd></div>)}
-        <div className="flex justify-between border-t border-line pt-2 text-base font-semibold"><dt>Total de los renglones</dt><dd>$ {money(totals.total)}</dd></div>
-      </dl>
+      {children}
+      {!hideTotals && (
+        <dl className="ml-auto max-w-sm space-y-1 text-sm">
+          <div className="flex justify-between"><dt className="text-muted">Neto</dt><dd>$ {money(totals.net)}</dd></div>
+          {totals.byVat.filter(([r]) => r > 0).map(([r, v]) => <div key={r} className="flex justify-between"><dt className="text-muted">IVA {String(r).replace(".", ",")}%</dt><dd>$ {money(v.vat)}</dd></div>)}
+          <div className="flex justify-between border-t border-line pt-2 text-base font-semibold"><dt>Total de los renglones</dt><dd>$ {money(totals.total)}</dd></div>
+        </dl>
+      )}
     </div>
   );
 }
@@ -56,5 +60,5 @@ export function PurchaseLines({ lines, onChange, noVat, sale }: { lines: PLine[]
 /** Version para formularios de edicion: guarda los renglones en un campo oculto (JSON). */
 export function PurchaseLinesField({ initial, name = "lines" }: { initial: PLine[]; name?: string }) {
   const [lines, setLines] = useState<PLine[]>(initial.length ? initial : [blankLine(1)]);
-  return (<><input type="hidden" name={name} value={JSON.stringify(linesPayload(lines))} /><PurchaseLines lines={lines} onChange={setLines} /></>);
+  return (<><input type="hidden" name={name} value={JSON.stringify(linesPayload(lines))} /><PurchaseLines lines={lines} onChange={setLines} lineDiscount /></>);
 }

@@ -10,7 +10,8 @@ const txt = (max: number) => z.string().trim().max(max).transform((v) => (v === 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida.");
 const optDate = date.or(z.literal("")).transform((v) => (v === "" ? null : v));
 const money = (label: string) => z.string().trim().transform((v) => (v.includes(",") ? v.replace(/\./g, "").replace(",", ".") : v)).refine((v) => v !== "" && Number.isFinite(Number(v)), `${label}: poné un importe válido.`).transform(Number);
-const AMOUNTS = ["subtotal", "discount", "net_untaxed", "net_exempt", "net_taxed", "vat_2_5", "vat_5", "vat_10_5", "vat_21", "vat_27", "perc_vat", "perc_iibb", "other_taxes", "total"] as const;
+// Las percepciones, impuestos e intereses se cargan en su propio bloque (purchase_document_charges) y no en esta lista.
+const AMOUNTS = ["subtotal", "discount", "net_untaxed", "net_exempt", "net_taxed", "vat_2_5", "vat_5", "vat_10_5", "vat_21", "vat_27", "total"] as const;
 const CONCEPTS = AMOUNTS.filter((k) => k !== "total" && k !== "subtotal");
 const parseMoney = (v: string) => { const t = v.trim(); if (t === "") return NaN; const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t); return Number.isFinite(n) ? n : NaN; };
 
@@ -46,11 +47,25 @@ export async function updatePurchaseAction(docId: string, _prev: FormState, fd: 
     if (Number.isNaN(n)) return { error: "Hay un importe que no es un número válido.", ok: false };
     v[keys[i]] = n;
   }
+  // Percepciones, impuestos e intereses (campo oculto "charges", si el formulario lo envía)
+  const chargeSchema = z.array(z.object({ concept: z.string().min(1).max(60), amount: z.number().positive("Cada percepción, impuesto o interés necesita un importe mayor a cero.") })).max(60);
+  let newCharges: z.infer<typeof chargeSchema> | null = null;
+  if (fd.has("charges")) {
+    try {
+      const pc = chargeSchema.safeParse(JSON.parse(String(fd.get("charges"))));
+      if (!pc.success) return { error: pc.error.issues[0].message, ok: false };
+      newCharges = pc.data;
+    } catch { return { error: "No se pudieron leer las percepciones e impuestos.", ok: false }; }
+  }
   const supabase = await createClient();
-  const { data: cur } = await supabase.from("purchase_documents").select(AMOUNTS.join(",")).eq("id", docId).maybeSingle();
+  const { data: cur } = await supabase.from("purchase_documents").select([...AMOUNTS, "perc_vat", "perc_iibb", "other_taxes", "interest"].join(",")).eq("id", docId).maybeSingle();
   if (!cur) return { error: "No se encontró el comprobante (o no tenés permiso para verlo).", ok: false };
   const row = cur as unknown as Record<string, number>;
-  const changed = AMOUNTS.some((k) => Math.abs(Number(row[k]) - Number(v[k])) > 0.004);
+  const oldExtra = Number(row.perc_vat) + Number(row.perc_iibb) + Number(row.other_taxes) + Number(row.interest);
+  const newExtra = newCharges ? Math.round(newCharges.reduce((p, c) => p + c.amount, 0) * 100) / 100 : oldExtra;
+  const changed = AMOUNTS.some((k) => Math.abs(Number(row[k]) - Number(v[k])) > 0.004) || Math.abs(newExtra - oldExtra) > 0.004;
+  // Si solo cambiaron las percepciones/impuestos y el total quedó como estaba, el total acompaña el cambio.
+  if (newCharges && Math.abs(Number(row.total) - Number(v.total)) < 0.005) v.total = Math.round((Number(row.total) + newExtra - oldExtra) * 100) / 100;
   if (changed && !v.confirm_amounts) return { error: "Cambiaste importes: tildá la confirmación para guardar.", ok: false };
 
   const update: Record<string, unknown> = {
@@ -90,6 +105,15 @@ export async function updatePurchaseAction(docId: string, _prev: FormState, fd: 
         const { error: ed } = await supabase.from("purchase_document_lines").update({ deleted_at: new Date().toISOString() }).in("id", old.map((o) => o.id as string));
         if (ed) return { error: `No se pudieron dar de baja los renglones anteriores: ${ed.message}`, ok: false };
       }
+    }
+  }
+  if (newCharges) {
+    const { data: oldCh } = await supabase.from("purchase_document_charges").select("concept,amount").eq("document_id", docId).is("deleted_at", null);
+    const sig = (xs: { concept: string; amount: number | string }[]) => xs.map((x) => `${x.concept}:${Number(x.amount).toFixed(2)}`).sort().join("|");
+    // Un comprobante importado puede tener los importes sin detalle: se guardan igual en el nuevo bloque (mismo total).
+    if (sig(oldCh ?? []) !== sig(newCharges) || ((oldCh ?? []).length === 0 && newCharges.length > 0)) {
+      const { error: ec } = await supabase.rpc("set_purchase_charges", { p_doc: docId, p_charges: newCharges });
+      if (ec) return { error: `Se guardó el comprobante pero no las percepciones e impuestos: ${ec.message}`, ok: false };
     }
   }
   revalidatePath("/compras");

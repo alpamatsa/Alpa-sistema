@@ -73,7 +73,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const from = custom ? desde : all ? null : `${year}-01-01`;
   const to = custom ? hasta : all ? null : `${year}-12-31`;
   const spanYears = (Date.parse(to ?? `${nowYear}-12-31`) - Date.parse(from ?? `${years[years.length - 1] ?? nowYear}-01-01`)) / 31_557_600_000;
-  const bucket = spanYears > 2 ? "year" : "month";
+  const spanDays = custom && from && to ? (Date.parse(to) - Date.parse(from)) / 86_400_000 : Infinity;
+  const bucket = spanYears > 2 ? "year" : spanDays <= 62 ? "day" : "month";
   const periodText = custom ? `${desde ? desde.split("-").reverse().join("/") : "el inicio"} al ${hasta ? hasta.split("-").reverse().join("/") : "hoy"}` : all ? "todos los años" : String(year);
 
   const [{ data: m }, { data: t }, { data: r }, { data: qd }] = await Promise.all([
@@ -96,11 +97,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const periods: string[] = [];
   if (keys.length) {
     const [y0, m0] = keys[0].split("-").map(Number), [y1, m1] = keys[keys.length - 1].split("-").map(Number);
-    if (bucket === "year") for (let y = y0; y <= y1; y++) periods.push(`${y}-01-01`);
+    if (bucket === "day") {
+      for (let t = Date.parse(keys[0]); t <= Date.parse(keys[keys.length - 1]); t += 86_400_000) periods.push(new Date(t).toISOString().slice(0, 10));
+    } else if (bucket === "year") for (let y = y0; y <= y1; y++) periods.push(`${y}-01-01`);
     else for (let i = y0 * 12 + m0 - 1; i <= y1 * 12 + m1 - 1; i++) periods.push(`${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`);
   }
   const multiYear = new Set(periods.map((p) => p.slice(0, 4))).size > 1;
-  const labels = periods.map((p) => bucket === "year" ? p.slice(0, 4) : multiYear ? `${MONTHS[Number(p.slice(5, 7)) - 1]} ${p.slice(2, 4)}` : MONTHS[Number(p.slice(5, 7)) - 1]);
+  const labels = periods.map((p) => bucket === "day" ? `${Number(p.slice(8, 10))}/${Number(p.slice(5, 7))}` : bucket === "year" ? p.slice(0, 4) : multiYear ? `${MONTHS[Number(p.slice(5, 7)) - 1]} ${p.slice(2, 4)}` : MONTHS[Number(p.slice(5, 7)) - 1]);
   const series = (kind: string, field: "net" | "total" | "n") => periods.map((p) => monthly.filter((x) => x.kind === kind && x.period === p).reduce((a, x) => a + num(x[field]), 0));
   const sum = (a: number[]) => a.reduce((p, c) => p + c, 0);
   const cumul = (a: number[]) => { let s = 0; return a.map((v) => (s += v)); };
@@ -144,7 +147,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </label>
         <button type="submit" className="btn-primary">Aplicar</button>
         {(custom || all || sp.anio) && <Link href="/" className="btn-ghost">Limpiar</Link>}
-        <p className="basis-full text-xs text-muted">Si elegís fechas, se usan en lugar del año. Con más de dos años de rango, el gráfico agrupa por año.</p>
+        <p className="basis-full text-xs text-muted">Si elegís fechas, se usan en lugar del año. Con más de dos años de rango, el gráfico agrupa por año; con dos meses o menos, por día.</p>
       </form>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-6">
@@ -158,7 +161,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       {empty ? <p className="text-sm text-muted">No hay movimientos en este período.</p> : (
         <div className="grid gap-6 lg:grid-cols-2">
-          <Panel title={bucket === "year" ? "Año a año" : "Mes a mes"} note="Sin IVA. Compras y gastos van apilados para compararlos con las ventas.">
+          <Panel title={bucket === "year" ? "Año a año" : bucket === "day" ? "Día a día" : "Mes a mes"} note="Sin IVA. Compras y gastos van apilados para compararlos con las ventas.">
             <Legend items={active.map((l) => ({ label: l.label, color: l.color }))} />
             <GroupedBars labels={labels} width={480} series={active.map((l) => ({ label: l.label, color: l.color, values: l.values, group: l.key === "sales" ? undefined : "costos" }))} caption={`Ventas, compras y gastos por período (${periodText})`} />
           </Panel>
@@ -184,7 +187,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           {canExp && <Panel title="Gastos por categoría" note="Participación sobre el total de gastos"><Donut rows={topOf("expense_category", 40)} centerLabel={compact(sum(exps))} caption="Gastos por categoría" /></Panel>}
         </div>
       )}
-      <p className="text-xs text-muted">Escala del gráfico en millones ({compact(1_000_000)} = un millón). Las ventas cargadas empiezan en enero de 2026; los años anteriores muestran solo compras y gastos.</p>
+      <p className="text-xs text-muted">Escala del gráfico en millones ({compact(1_000_000)} = un millón).</p>
     </div>
   );
 }

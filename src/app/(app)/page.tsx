@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { createClient } from "@/shared/lib/supabase/server";
-import { InsuranceAlerts } from "./insurance-alerts";
 import { getMyPermissions } from "@/shared/lib/permissions";
 import { CountUp } from "@/shared/ui/count-up";
 import { Donut, GroupedBars, HBars, Legend, LineChart, SERIES_COLORS, compact, money } from "@/shared/ui/charts";
@@ -134,7 +133,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     <div className="space-y-6">
       {header(`Resumen de ${periodText}. Los totales incluyen solo lo que tu usuario puede ver.`)}
 
-      <InsuranceAlerts />
 
       <form method="get" className="glass flex flex-wrap items-end gap-3 rounded-2xl p-4">
         <label className="space-y-1 text-xs font-medium text-muted">Año

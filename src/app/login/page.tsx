@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { login, type LoginState } from "@/modules/auth/actions";
 
@@ -44,7 +45,8 @@ export default function LoginPage() {
           {state.error && <p role="alert" className="text-sm text-danger">{state.error}</p>}
 
           <button type="submit" disabled={pending} className="btn-primary w-full py-3 text-base">{pending ? "Ingresando…" : "Ingresar"}</button>
-          <p className="text-xs text-muted">¿No podés entrar? Pedile el acceso a quien administra el sistema.</p>
+          <p className="text-sm"><Link href="/recuperar" className="text-brand-fg hover:underline">Olvidé mi contraseña</Link></p>
+          <p className="text-xs text-muted">¿No tenés cuenta? Pedile el acceso a quien administra el sistema.</p>
         </form>
       </section>
     </main>

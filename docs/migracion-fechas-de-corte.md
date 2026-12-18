@@ -10,6 +10,7 @@ Contagram sigue recibiendo cargas mientras se arma el sistema nuevo. Cada archiv
 | Listado de compras | 14-12-2026 13:42 | 15-12-2026 |
 | Planilla Kocmat | 15-12-2026 (carga 22:18) | 15-12-2026 |
 | Listado de presupuestos | 16-12-2026 09:38 | 16-12-2026 |
+| Informe de Ventas Resumen (por línea, 2021–2026) | 17-12-2026 17:40 | 17-12-2026 |
 
 ## Plan para el día del corte
 1. Fijar el día de corte y no cargar más en Contagram desde ese momento.
@@ -18,3 +19,5 @@ Contagram sigue recibiendo cargas mientras se arma el sistema nuevo. Cada archiv
 4. Revisar las advertencias (duplicados, totales inconsistentes, sin vincular) antes de dar por cerrado el corte.
 
 Nota: los presupuestos creados en el sistema nuevo numeran desde 8023 (el último importado es el 8022), para no pisar los de Contagram.
+
+Notas sobre la carga histórica de ventas (17-12-2026): cliente vinculado por nombre único (1 venta con nombre repetido quedó sin vincular); producto vinculado por nombre exacto porque el informe no trae código (unas 1.046 líneas de nombres viejos quedan sin producto y conservan la descripción). Las ventas 1063 y 1064 ya existían con importes distintos al informe nuevo y no se modificaron (pendiente de validación).

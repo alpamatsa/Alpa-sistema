@@ -23,8 +23,10 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims ?? null;
   const onLogin = request.nextUrl.pathname.startsWith("/login");
+  // Recuperar contraseña / elegir contraseña desde un enlace: se usan sin sesión
+  const open = onLogin || request.nextUrl.pathname === "/recuperar" || request.nextUrl.pathname === "/nueva-clave";
 
-  if (!user && !onLogin) {
+  if (!user && !open) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
   if (user && onLogin) {

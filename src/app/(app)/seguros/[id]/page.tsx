@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { addInsuredAction, addNoRepeatAction, removeInsuredAction, removeNoRepeatAction, updatePolicyAction } from "@/modules/seguros/actions";
+import { setWorkflowAction, addInsuredAction, addNoRepeatAction, removeInsuredAction, removeNoRepeatAction, updatePolicyAction } from "@/modules/seguros/actions";
 import { STATUS_CLASS, STATUS_LABEL, ars, dash, date, fmtCuit } from "@/modules/seguros/constants";
 import { getMyPermissions } from "@/shared/lib/permissions";
 import { createClient } from "@/shared/lib/supabase/server";
 import { CopyButton } from "@/shared/ui/copy-button";
 import { EditForm } from "@/shared/ui/edit-form";
 import { TableShell, td, th } from "@/shared/ui/list-kit";
+import { WorkerPicker } from "@/shared/ui/worker-picker";
 import { PolicyFields } from "../policy-fields";
 
 type R = Record<string, string | number | null>;
@@ -20,13 +21,14 @@ export default async function SeguroFicha({ params }: { params: Promise<{ id: st
   const canEdit = perms.has("insurance.update");
   const canWorkers = perms.has("workers.read");
   const supabase = await createClient();
-  const [{ data: p }, { data: full }, { data: ins }, { data: pl }, { data: nr }, { data: insured }] = await Promise.all([
+  const [{ data: p }, { data: full }, { data: ins }, { data: pl }, { data: nr }, { data: insured }, { data: files }] = await Promise.all([
     supabase.from("v_insurance_policy_list").select("*").eq("id", id).maybeSingle(),
     supabase.from("insurance_policies").select("*").eq("id", id).maybeSingle(),
     supabase.from("insurers").select("id,name").order("name"),
     supabase.from("insurance_places").select("id,name,cuit,min_sum_insured,requirements").order("name"),
     supabase.from("insurance_no_repeat").select("id,name,cuit").eq("policy_id", id).order("created_at"),
     supabase.from("insurance_insured").select("id,worker_id,added_on,removed_on").eq("policy_id", id).is("removed_on", null),
+    supabase.from("insurance_files").select("id,file_name,kind,created_at").eq("policy_id", id).order("created_at"),
   ]);
   if (!p || !full) notFound();
   const place = (pl ?? []).find((x) => x.id === p.place_id);
@@ -36,8 +38,6 @@ export default async function SeguroFicha({ params }: { params: Promise<{ id: st
   const insuredOf = new Map((insured ?? []).map((i) => [i.worker_id as string, i.id as string]));
   const { data: pool } = canEdit && canWorkers ? await supabase.from("v_worker_list").select("id,full_name,team_name,dni").eq("is_active", true).order("team_name").order("last_name") : { data: [] as R[] };
   const candidates = ((pool ?? []) as R[]).filter((w) => !insuredOf.has(String(w.id)));
-  const byTeam = new Map<string, R[]>();
-  for (const w of candidates) { const k = String(w.team_name ?? "Sin equipo"); byTeam.set(k, [...(byTeam.get(k) ?? []), w]); }
   const noRepeat = (nr ?? []) as R[];
   const missingAny = workers.filter((w) => (w.missing as unknown as string[] | null)?.length);
 
@@ -61,6 +61,16 @@ export default async function SeguroFicha({ params }: { params: Promise<{ id: st
         <p className="text-sm text-muted">{p.insurer_name} · {date(p.valid_from)} al {date(p.valid_to)}{p.policy_number ? ` · Póliza ${p.policy_number}` : ""}</p>
       </header>
 
+      {(p.status === "solicitada" || p.status === "en_tramite") && canEdit && (
+        <section className="glass flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+          <p className="text-sm">{p.status === "solicitada" ? "Pedido listo para mandar a la aseguradora." : "La aseguradora está tramitando el seguro."} Cuando te llegue el PDF, creá el seguro.</p>
+          <div className="flex gap-2">
+            {p.status === "solicitada" && <form action={setWorkflowAction.bind(null, id, "en_tramite")}><button className="btn-ghost">Ya lo pedí</button></form>}
+            <Link href={`/seguros/emitir?solicitud=${id}`} className="btn-primary">Crear seguro</Link>
+          </div>
+        </section>
+      )}
+
       <div className="grid gap-3 sm:grid-cols-4">
         {cardsKpi("Personas", String(n || "—"))}
         {cardsKpi("Suma por persona", ars(p.sum_insured_per_person))}
@@ -73,6 +83,13 @@ export default async function SeguroFicha({ params }: { params: Promise<{ id: st
           <h2 className="text-base font-semibold">{place.name}</h2>
           <p className="text-sm text-muted">{place.min_sum_insured ? `Pide cobertura mínima de ${ars(place.min_sum_insured)}.` : "Sin monto mínimo cargado."} {place.requirements ?? ""}</p>
           {place.min_sum_insured && Number(p.sum_insured_per_person) < Number(place.min_sum_insured) && <p className="text-sm text-danger">La suma asegurada de este seguro es menor a la que pide el barrio.</p>}
+        </section>
+      )}
+
+      {(files ?? []).length > 0 && (
+        <section className={section}>
+          <h2 className="text-base font-semibold">Archivos</h2>
+          <ul className="space-y-1 text-sm">{(files ?? []).map((f) => <li key={String(f.id)}><a href={`/seguros/${id}/archivo?f=${f.id}`} target="_blank" rel="noreferrer" className="text-brand-fg underline">{String(f.file_name)}</a></li>)}</ul>
         </section>
       )}
 
@@ -101,18 +118,11 @@ export default async function SeguroFicha({ params }: { params: Promise<{ id: st
         )}
         {missingAny.length > 0 && <p className="text-xs text-muted">{missingAny.length} persona(s) con datos a confirmar (CUIT o fecha de nacimiento): completalos antes de pedir el seguro.</p>}
         {canEdit && canWorkers && candidates.length > 0 && (
-          <details className="rounded-xl border border-line p-3">
-            <summary className="cursor-pointer text-sm font-medium">Agregar personas</summary>
-            <form action={addInsuredAction.bind(null, id)} className="mt-3 space-y-3">
-              <div className="max-h-80 space-y-3 overflow-auto">
-                {[...byTeam.entries()].map(([team, list]) => (
-                  <fieldset key={team}><legend className="mb-1 text-xs font-medium text-muted">{team}</legend>
-                    <div className="grid gap-1 sm:grid-cols-2">{list.map((w) => <label key={String(w.id)} className="flex items-center gap-2 text-sm"><input type="checkbox" name="worker" value={String(w.id)} className="h-4 w-4" />{String(w.full_name)}</label>)}</div>
-                  </fieldset>))}
-              </div>
-              <button className="btn-primary">Agregar los tildados</button>
-            </form>
-          </details>
+          <form action={addInsuredAction.bind(null, id)} className="space-y-2 rounded-xl border border-line p-3">
+            <h3 className="text-sm font-medium">Agregar personas</h3>
+            <WorkerPicker workers={candidates.map((w) => ({ id: String(w.id), name: String(w.full_name), dni: String(w.dni), team: (w.team_name as string) ?? null }))} />
+            <button className="btn-primary">Agregar a la nómina</button>
+          </form>
         )}
       </section>
 

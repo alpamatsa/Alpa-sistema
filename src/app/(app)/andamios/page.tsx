@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { returnScaffoldAction, setScaffoldTotalAction } from "@/modules/seguros/actions";
-import { dash, date } from "@/modules/seguros/constants";
+import { date } from "@/modules/seguros/constants";
 import { getMyPermissions } from "@/shared/lib/permissions";
 import { createClient } from "@/shared/lib/supabase/server";
 import { ListHeader, TableShell, td, th } from "@/shared/ui/list-kit";
@@ -35,7 +35,7 @@ export default async function AndamiosPage() {
       )}
       {(rows ?? []).length === 0 ? <p className="text-sm text-muted">Todavía no hay andamios asignados a obras. Los 9,5 cuerpos figuran como libres.</p> : (
         <TableShell id="tabla-andamios">
-          <thead><tr className="border-b border-line">{["Obra", "Tipo", "Cuerpos", "Desde", "Hasta", "Volvió", "Cotización", ""].map((h) => <th key={h} className={`${th} whitespace-nowrap`}>{h}</th>)}</tr></thead>
+          <thead><tr className="border-b border-line">{["Obra", "Tipo", "Cuerpos", "Desde", "Hasta", "Volvió", ""].map((h) => <th key={h} className={`${th} whitespace-nowrap`}>{h}</th>)}</tr></thead>
           <tbody>{(rows ?? []).map((r) => (
             <tr key={String(r.id)} className="border-b border-line last:border-0">
               <td className={td}>{r.site_name}{r.location ? <div className="text-xs text-muted">{r.location}</div> : null}</td>
@@ -43,7 +43,6 @@ export default async function AndamiosPage() {
               <td className={`${td} text-right`}>{n(r.quantity)}</td>
               <td className={`${td} whitespace-nowrap`}>{date(r.from_date)}</td><td className={`${td} whitespace-nowrap`}>{date(r.to_date)}</td>
               <td className={`${td} whitespace-nowrap`}>{r.returned_on ? date(r.returned_on) : <span className="chip">en obra</span>}</td>
-              <td className={td}>{dash(r.quote_text)}</td>
               <td className={td}>{canEdit && !r.returned_on && <form action={returnScaffoldAction.bind(null, String(r.id))}><button className="text-sm text-brand-fg hover:underline">Volvió</button></form>}</td>
             </tr>))}</tbody>
         </TableShell>

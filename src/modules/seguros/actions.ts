@@ -123,7 +123,7 @@ export async function updateWorkerAction(id: string, _p: FormState, fd: FormData
 const assign = z.object({
   site_name: z.string().trim().min(1, "Poné la obra.").max(160), location: txt(200), kind: z.enum(["andamio", "volquete"]),
   quantity: z.string().trim().transform((v) => v.replace(",", ".")).refine((v) => Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) <= 999, "Cantidad inválida.").transform(Number),
-  from_date: optDate, to_date: optDate, quote_text: txt(200), notes: txt(2000),
+  from_date: optDate, to_date: optDate, notes: txt(2000),
 });
 
 export async function addScaffoldAction(_p: FormState, fd: FormData): Promise<FormState> {
@@ -151,4 +151,76 @@ export async function setScaffoldTotalAction(fd: FormData): Promise<void> {
   const supabase = await createClient();
   await supabase.from("scaffold_inventory").update({ total_qty: total }).eq("item", "Andamio (cuerpos)");
   revalidatePath("/andamios");
+}
+
+// ===== Solicitar seguro / Crear seguro (emitido) =====
+const request = z.object({
+  insurer_id: z.string().uuid("Elegí la aseguradora."),
+  site_name: z.string().trim().min(1, "Poné el nombre de la obra.").max(160), location: txt(200),
+  place_id: z.string().uuid().or(z.literal("")).transform((v) => (v === "" ? null : v)),
+  architect_text: txt(120), valid_from: reqDate("Desde"), valid_to: reqDate("Hasta"),
+  sum_insured_per_person: dec("Suma por persona", true), notes: txt(4000),
+}).refine((v) => v.valid_to >= v.valid_from, { message: "La fecha de fin no puede ser anterior al inicio.", path: ["valid_to"] });
+
+export async function requestPolicyAction(_p: FormState, fd: FormData): Promise<FormState> {
+  if (!(await getMyPermissions()).has("insurance.create")) return { error: "Tu usuario no tiene permiso para solicitar seguros.", ok: false };
+  const parsed = request.safeParse(Object.fromEntries(Object.keys(request.shape).map((k) => [k, String(fd.get(k) ?? "")])));
+  if (!parsed.success) return { error: parsed.error.issues[0].message, ok: false };
+  const workers = [...new Set(fd.getAll("worker").map(String).filter(uuid))];
+  if (workers.length === 0) return { error: "Elegí al menos una persona para el seguro.", ok: false };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("insurance_policies").insert({ ...parsed.data, workflow: "solicitada" }).select("id").single();
+  if (error || !data) return { error: "No se pudo guardar la solicitud.", ok: false };
+  const { error: e2 } = await supabase.from("insurance_insured").insert(workers.map((w) => ({ policy_id: data.id, worker_id: w, added_on: parsed.data.valid_from })));
+  if (e2) return { error: "Se guardó la solicitud pero no se pudo cargar la nómina. Agregala desde la ficha.", ok: false };
+  revalidatePath("/seguros");
+  redirect(`/seguros/${data.id}`);
+}
+
+const MAX_FILE = 4 * 1024 * 1024;
+const issue = z.object({
+  request_id: z.string().uuid("Elegí la solicitud que se emitió."),
+  insurer_id: z.string().uuid("Elegí la aseguradora."),
+  policy_number: z.string().trim().min(1, "Poné el número de póliza.").max(60), endorsement: txt(60),
+  valid_from: reqDate("Desde"), valid_to: reqDate("Hasta"),
+  premium_total: dec("Premio total"), payment_due: optDate, paid_on: optDate,
+  medical_sum: dec("Gastos médicos"), activity: txt(120), coverage_scope: txt(200),
+}).refine((v) => v.valid_to >= v.valid_from, { message: "La fecha de fin no puede ser anterior al inicio.", path: ["valid_to"] });
+
+/** Convierte una solicitud en seguro emitido: completa los datos de la póliza y adjunta el PDF. */
+export async function issuePolicyAction(_p: FormState, fd: FormData): Promise<FormState> {
+  if (!(await getMyPermissions()).has("insurance.update")) return { error: "Tu usuario no tiene permiso para crear seguros.", ok: false };
+  const parsed = issue.safeParse(Object.fromEntries(Object.keys(issue.shape).map((k) => [k, String(fd.get(k) ?? "")])));
+  if (!parsed.success) return { error: parsed.error.issues[0].message, ok: false };
+  const file = fd.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "Adjuntá el PDF del seguro.", ok: false };
+  if (file.size > MAX_FILE) return { error: "El archivo pesa más de 4 MB. Comprimilo e intentá de nuevo.", ok: false };
+  const ext = (file.name.split(".").pop() ?? "").toLowerCase();
+  const types: Record<string, string> = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png" };
+  if (!types[ext]) return { error: "Solo se aceptan PDF, JPG o PNG.", ok: false };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const head = String.fromCharCode(...bytes.slice(0, 4));
+  const okType = ext === "pdf" ? head === "%PDF" : ext === "png" ? head.startsWith("\x89PNG") : bytes[0] === 0xff && bytes[1] === 0xd8;
+  if (!okType) return { error: "El contenido del archivo no coincide con su tipo.", ok: false };
+  const { request_id: id, ...patch } = parsed.data;
+  const supabase = await createClient();
+  const { data: cur } = await supabase.from("insurance_policies").select("id,workflow").eq("id", id).is("deleted_at", null).maybeSingle();
+  if (!cur || !["solicitada", "en_tramite"].includes(cur.workflow as string)) return { error: "Esa solicitud ya no está pendiente.", ok: false };
+  const safe = file.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80) || `seguro.${ext}`;
+  const path = `${id}/${Date.now()}-${safe}`;
+  const up = await supabase.storage.from("insurance-files").upload(path, bytes, { contentType: types[ext], upsert: false });
+  if (up.error) return { error: `No se pudo subir el archivo: ${up.error.message}`, ok: false };
+  const { error: e1 } = await supabase.from("insurance_files").insert({ policy_id: id, kind: "poliza", file_path: path, file_name: file.name });
+  if (e1) return { error: "Se subió el archivo pero no se pudo asociar a la póliza.", ok: false };
+  const { error: e2 } = await supabase.from("insurance_policies").update({ ...patch, workflow: "emitida" }).eq("id", id);
+  if (e2) return { error: "No se pudo guardar la póliza.", ok: false };
+  revalidatePath("/seguros");
+  redirect(`/seguros/${id}`);
+}
+
+export async function setWorkflowAction(id: string, workflow: string): Promise<void> {
+  if (!uuid(id) || !["solicitada", "en_tramite"].includes(workflow) || !(await getMyPermissions()).has("insurance.update")) return;
+  const supabase = await createClient();
+  await supabase.from("insurance_policies").update({ workflow }).eq("id", id).in("workflow", ["solicitada", "en_tramite"]);
+  revalidatePath(`/seguros/${id}`); revalidatePath("/seguros");
 }

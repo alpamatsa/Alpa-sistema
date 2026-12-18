@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/shared/lib/supabase/server";
 import { getMyPermissions } from "@/shared/lib/permissions";
+import { CountUp } from "@/shared/ui/count-up";
 import { Donut, GroupedBars, HBars, Legend, LineChart, SERIES_COLORS, compact, money } from "@/shared/ui/charts";
 
 type Monthly = { kind: string; period: string; n: number; net: number; total: number };
@@ -13,9 +14,9 @@ const num = (v: unknown) => Number(v ?? 0);
 
 function Kpi({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: string }) {
   return (
-    <div className="glass rounded-2xl px-4 py-3.5">
+    <div className="glass kpi rounded-2xl px-4 py-3.5">
       <div className="text-xs text-muted">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums" style={tone ? { color: tone } : undefined}>{value}</div>
+      <div className="mt-1 text-2xl font-semibold tabular-nums" style={tone ? { color: tone } : undefined}><CountUp value={value} /></div>
       {hint && <div className="mt-0.5 text-xs text-muted">{hint}</div>}
     </div>
   );
@@ -150,7 +151,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <p className="basis-full text-xs text-muted">Si elegís fechas, se usan en lugar del año. Con más de dos años de rango, el gráfico agrupa por año; con dos meses o menos, por día.</p>
       </form>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-6">
+      <div key={`k-${periodText}`} className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-6">
         {canSales && <Kpi label="Ventas" value={countFmt(nSales)} hint={`${money(sum(sales))} netos`} tone={SERIES_COLORS.sales} />}
         {canSales && <Kpi label="Venta promedio" value={nSales ? money(sum(sales) / nSales) : "—"} hint="Neto por venta" />}
         {canBuy && <Kpi label="Compras" value={countFmt(nBuys)} hint={`${money(sum(buys))} netos`} />}
@@ -160,7 +161,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </div>
 
       {empty ? <p className="text-sm text-muted">No hay movimientos en este período.</p> : (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div key={`p-${periodText}-${bucket}`} className="stagger grid gap-6 lg:grid-cols-2">
           <Panel title={bucket === "year" ? "Año a año" : bucket === "day" ? "Día a día" : "Mes a mes"} note="Sin IVA. Compras y gastos van apilados para compararlos con las ventas.">
             <Legend items={active.map((l) => ({ label: l.label, color: l.color }))} />
             <GroupedBars labels={labels} width={480} series={active.map((l) => ({ label: l.label, color: l.color, values: l.values, group: l.key === "sales" ? undefined : "costos" }))} caption={`Ventas, compras y gastos por período (${periodText})`} />

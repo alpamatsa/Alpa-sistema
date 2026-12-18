@@ -1,0 +1,154 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { getMyPermissions } from "@/shared/lib/permissions";
+import { createClient } from "@/shared/lib/supabase/server";
+import type { FormState } from "@/shared/ui/edit-form";
+
+const uuid = (v: string) => /^[0-9a-f-]{36}$/i.test(v);
+const txt = (max: number) => z.string().trim().max(max).transform((v) => (v === "" ? null : v));
+const optDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida.").or(z.literal("")).transform((v) => (v === "" ? null : v));
+const reqDate = (label: string) => z.string().regex(/^\d{4}-\d{2}-\d{2}$/, `${label}: elegí una fecha.`);
+const dec = (label: string, required = false) => z.string().trim().transform((v) => (v.includes(",") ? v.replace(/\./g, "").replace(",", ".") : v))
+  .refine((v) => (v === "" ? !required : Number.isFinite(Number(v)) && Number(v) >= 0), `${label}: poné un número válido.`).transform((v) => (v === "" ? null : Number(v)));
+const digits = (label: string, len: number[], required = false) => z.string().trim().transform((v) => v.replace(/[-.\s]/g, ""))
+  .refine((v) => (v === "" ? !required : /^\d+$/.test(v) && len.includes(v.length)), `${label}: revisá el número.`).transform((v) => (v === "" ? null : v));
+const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" });
+
+const policy = z.object({
+  insurer_id: z.string().uuid("Elegí la aseguradora."), policy_number: txt(60), endorsement: txt(60),
+  workflow: z.enum(["solicitada", "en_tramite", "emitida", "anulada"]),
+  site_name: z.string().trim().min(1, "Poné el nombre de la obra.").max(160), location: txt(200),
+  place_id: z.string().uuid().or(z.literal("")).transform((v) => (v === "" ? null : v)),
+  architect_text: txt(120), valid_from: reqDate("Desde"), valid_to: reqDate("Hasta"),
+  activity: txt(120), coverage_scope: txt(200),
+  sum_insured_per_person: dec("Suma por persona", true), medical_sum: dec("Gastos médicos"),
+  legacy_persons: z.string().trim().refine((v) => v === "" || /^\d{1,3}$/.test(v), "Cantidad de personas inválida.").transform((v) => (v === "" ? null : Number(v))),
+  premium_total: dec("Premio total"), payment_due: optDate, paid_on: optDate, notes: txt(4000),
+}).refine((v) => v.valid_to >= v.valid_from, { message: "La fecha de fin no puede ser anterior al inicio.", path: ["valid_to"] });
+const readPolicy = (fd: FormData) => policy.safeParse(Object.fromEntries(Object.keys(policy.shape).map((k) => [k, String(fd.get(k) ?? "")])));
+
+export async function createPolicyAction(_p: FormState, fd: FormData): Promise<FormState> {
+  if (!(await getMyPermissions()).has("insurance.create")) return { error: "Tu usuario no tiene permiso para cargar seguros.", ok: false };
+  const parsed = readPolicy(fd);
+  if (!parsed.success) return { error: parsed.error.issues[0].message, ok: false };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("insurance_policies").insert(parsed.data).select("id").single();
+  if (error || !data) return { error: "No se pudo crear el seguro.", ok: false };
+  revalidatePath("/seguros");
+  redirect(`/seguros/${data.id}`);
+}
+
+export async function updatePolicyAction(id: string, _p: FormState, fd: FormData): Promise<FormState> {
+  if (!uuid(id) || !(await getMyPermissions()).has("insurance.update")) return { error: "Tu usuario no tiene permiso para editar seguros.", ok: false };
+  const parsed = readPolicy(fd);
+  if (!parsed.success) return { error: parsed.error.issues[0].message, ok: false };
+  const supabase = await createClient();
+  const { error } = await supabase.from("insurance_policies").update(parsed.data).eq("id", id);
+  if (error) return { error: "No se pudo guardar.", ok: false };
+  revalidatePath(`/seguros/${id}`); revalidatePath("/seguros");
+  return { error: null, ok: true };
+}
+
+/** Suma personas a la nómina (varias a la vez, tildadas en la lista). */
+export async function addInsuredAction(policyId: string, fd: FormData): Promise<void> {
+  if (!uuid(policyId) || !(await getMyPermissions()).has("insurance.update")) return;
+  const ids = fd.getAll("worker").map(String).filter(uuid);
+  if (!ids.length) return;
+  const supabase = await createClient();
+  await supabase.from("insurance_insured").upsert(ids.map((w) => ({ policy_id: policyId, worker_id: w, added_on: today(), removed_on: null })), { onConflict: "policy_id,worker_id" });
+  revalidatePath(`/seguros/${policyId}`);
+}
+
+/** Saca a una persona de la nómina: queda la fecha de baja, no se borra. */
+export async function removeInsuredAction(policyId: string, insuredId: string): Promise<void> {
+  if (!uuid(policyId) || !uuid(insuredId) || !(await getMyPermissions()).has("insurance.update")) return;
+  const supabase = await createClient();
+  await supabase.from("insurance_insured").update({ removed_on: today() }).eq("id", insuredId).eq("policy_id", policyId);
+  revalidatePath(`/seguros/${policyId}`);
+}
+
+export async function addNoRepeatAction(policyId: string, fd: FormData): Promise<void> {
+  if (!uuid(policyId) || !(await getMyPermissions()).has("insurance.update")) return;
+  const name = String(fd.get("name") ?? "").trim().slice(0, 160);
+  const cuit = digits("CUIT", [11]).safeParse(String(fd.get("cuit") ?? ""));
+  if (!name || !cuit.success) return;
+  const supabase = await createClient();
+  await supabase.from("insurance_no_repeat").insert({ policy_id: policyId, name, cuit: cuit.data });
+  revalidatePath(`/seguros/${policyId}`);
+}
+
+export async function removeNoRepeatAction(policyId: string, rowId: string): Promise<void> {
+  if (!uuid(policyId) || !uuid(rowId) || !(await getMyPermissions()).has("insurance.update")) return;
+  const supabase = await createClient();
+  await supabase.from("insurance_no_repeat").delete().eq("id", rowId).eq("policy_id", policyId);
+  revalidatePath(`/seguros/${policyId}`);
+}
+
+// ===== Personal =====
+const worker = z.object({
+  first_name: z.string().trim().min(1, "Poné el nombre.").max(100), last_name: z.string().trim().min(1, "Poné el apellido.").max(100),
+  dni: digits("DNI", [6, 7, 8, 9], true), cuit: digits("CUIT", [11]), birth_date: optDate,
+  team_id: z.string().uuid().or(z.literal("")).transform((v) => (v === "" ? null : v)),
+  job_text: txt(80), coverage: z.enum(["ap", "art", "a_confirmar"]), notes: txt(2000),
+});
+const readWorker = (fd: FormData) => worker.safeParse(Object.fromEntries(Object.keys(worker.shape).map((k) => [k, String(fd.get(k) ?? "")])));
+const dupMsg = "Ya hay una persona cargada con ese DNI.";
+
+export async function createWorkerAction(_p: FormState, fd: FormData): Promise<FormState> {
+  if (!(await getMyPermissions()).has("workers.create")) return { error: "Tu usuario no tiene permiso para cargar personal.", ok: false };
+  const parsed = readWorker(fd);
+  if (!parsed.success) return { error: parsed.error.issues[0].message, ok: false };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("workers").insert({ ...parsed.data, is_active: true }).select("id").single();
+  if (error || !data) return { error: error?.code === "23505" ? dupMsg : "No se pudo guardar.", ok: false };
+  revalidatePath("/personal");
+  redirect(`/personal/${data.id}`);
+}
+
+export async function updateWorkerAction(id: string, _p: FormState, fd: FormData): Promise<FormState> {
+  if (!uuid(id) || !(await getMyPermissions()).has("workers.update")) return { error: "Tu usuario no tiene permiso para editar personal.", ok: false };
+  const parsed = readWorker(fd);
+  if (!parsed.success) return { error: parsed.error.issues[0].message, ok: false };
+  const supabase = await createClient();
+  const { error } = await supabase.from("workers").update({ ...parsed.data, is_active: fd.get("is_active") === "on" }).eq("id", id);
+  if (error) return { error: error.code === "23505" ? dupMsg : "No se pudo guardar.", ok: false };
+  revalidatePath("/personal"); revalidatePath(`/personal/${id}`);
+  return { error: null, ok: true };
+}
+
+// ===== Andamios =====
+const assign = z.object({
+  site_name: z.string().trim().min(1, "Poné la obra.").max(160), location: txt(200), kind: z.enum(["andamio", "volquete"]),
+  quantity: z.string().trim().transform((v) => v.replace(",", ".")).refine((v) => Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) <= 999, "Cantidad inválida.").transform(Number),
+  from_date: optDate, to_date: optDate, quote_text: txt(200), notes: txt(2000),
+});
+
+export async function addScaffoldAction(_p: FormState, fd: FormData): Promise<FormState> {
+  if (!(await getMyPermissions()).has("scaffolds.update")) return { error: "Tu usuario no tiene permiso para cargar andamios.", ok: false };
+  const parsed = assign.safeParse(Object.fromEntries(Object.keys(assign.shape).map((k) => [k, String(fd.get(k) ?? "")])));
+  if (!parsed.success) return { error: parsed.error.issues[0].message, ok: false };
+  const supabase = await createClient();
+  const { error } = await supabase.from("scaffold_assignments").insert(parsed.data);
+  if (error) return { error: "No se pudo guardar.", ok: false };
+  revalidatePath("/andamios");
+  return { error: null, ok: true };
+}
+
+export async function returnScaffoldAction(id: string): Promise<void> {
+  if (!uuid(id) || !(await getMyPermissions()).has("scaffolds.update")) return;
+  const supabase = await createClient();
+  await supabase.from("scaffold_assignments").update({ returned_on: today() }).eq("id", id);
+  revalidatePath("/andamios");
+}
+
+export async function setScaffoldTotalAction(fd: FormData): Promise<void> {
+  if (!(await getMyPermissions()).has("scaffolds.update")) return;
+  const total = Number(String(fd.get("total") ?? "").replace(",", "."));
+  if (!Number.isFinite(total) || total < 0 || total > 999) return;
+  const supabase = await createClient();
+  await supabase.from("scaffold_inventory").update({ total_qty: total }).eq("item", "Andamio (cuerpos)");
+  revalidatePath("/andamios");
+}

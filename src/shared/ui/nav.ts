@@ -28,6 +28,11 @@ export const NAV_GROUPS: NavGroup[] = [
     { label: "Facturas", href: "/facturas", permission: "invoices.read", ready: false },
     { label: "Finanzas", href: "/finanzas", permission: "finance.read", ready: false },
   ] },
+  { label: "Seguros y personal", items: [
+    { label: "Seguros", href: "/seguros", permission: "insurance.read", ready: true },
+    { label: "Personal", href: "/personal", permission: "workers.read", ready: true },
+    { label: "Andamios", href: "/andamios", permission: "scaffolds.read", ready: true },
+  ] },
   { label: "Sistema", items: [
     { label: "Usuarios y roles", href: "/usuarios", permission: "users.read", ready: true },
   ] },

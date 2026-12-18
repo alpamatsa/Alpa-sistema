@@ -13,6 +13,7 @@ const line = z.object({
   description: z.string().trim().min(1, "Cada renglón necesita una descripción.").max(300),
   quantity: z.number().positive("La cantidad tiene que ser mayor a cero."),
   unit_cost: z.number().min(0, "El costo no puede ser negativo."),
+  discount_pct: z.number().min(0, "El descuento no puede ser negativo.").max(100, "El descuento no puede superar 100%.").default(0),
   vat_rate: z.number().refine((v) => [0, 2.5, 5, 10.5, 21, 27].includes(v), "IVA no válido."),
 });
 const doc = z.object({

@@ -26,7 +26,7 @@ export default async function CompraFicha({ params, searchParams }: { params: Pr
   const [{ data: d }, { data: cats }, { data: pl }, { data: fileRow }, { data: cc }, { data: ch }] = await Promise.all([
     supabase.from("v_purchase_document_list").select("*").eq("id", id).maybeSingle(),
     supabase.from("party_categories").select("id,name").order("name"),
-    supabase.from("purchase_document_lines").select("id,variant_id,description,quantity,unit_cost,vat_rate,product_variants(code)").eq("document_id", id).is("deleted_at", null).order("line_no"),
+    supabase.from("purchase_document_lines").select("id,variant_id,description,quantity,unit_cost,discount_pct,vat_rate,product_variants(code)").eq("document_id", id).is("deleted_at", null).order("line_no"),
     supabase.from("purchase_documents").select("file_name,file_path").eq("id", id).maybeSingle(),
     supabase.from("purchase_charge_concepts").select("code,kind,label").eq("is_active", true).order("kind").order("sort_order"),
     supabase.from("purchase_document_charges").select("concept,amount").eq("document_id", id).is("deleted_at", null).order("line_no"),
@@ -82,7 +82,7 @@ export default async function CompraFicha({ params, searchParams }: { params: Pr
             <div className="grid gap-4 sm:grid-cols-2">
               <PurchaseLinesField initial={(pl ?? []).map((l, i) => ({ key: i + 1, variantId: l.variant_id as string | null,
                 code: ((l.product_variants as unknown as { code: string } | null)?.code) ?? "", description: l.description as string,
-                quantity: String(Number(l.quantity)), unitCost: String(Number(l.unit_cost)), discountPct: "0", vatRate: Number(l.vat_rate) }))} />
+                quantity: String(Number(l.quantity)), unitCost: String(Number(l.unit_cost)), discountPct: String(Number(l.discount_pct ?? 0)), vatRate: Number(l.vat_rate) }))} />
             </div>
             <p className="mt-3 text-xs text-muted">Los productos no cambian los importes del comprobante: esos se editan abajo.</p>
           </section>

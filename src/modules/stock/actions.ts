@@ -20,11 +20,21 @@ export async function createMovementAction(fd: FormData): Promise<void> {
   if (fd.get("confirm") !== "on") back("Tildá la confirmación para registrar el movimiento.");
   const date = String(fd.get("date") ?? "");
   const supabase = await createClient();
-  const { data: v } = await supabase.from("product_variants").select("id,name").eq("code", code).is("deleted_at", null).maybeSingle();
+  const { data: v } = await supabase.from("product_variants").select("id,name,product_id").eq("code", code).is("deleted_at", null).maybeSingle();
   if (!v) back(`No existe un producto con el código ${code || "(vacío)"}.`);
+  // Si se cuenta en cajas, tablas o barras, se guarda convertido a la unidad de stock (m2, ml) y se recuerda la presentación
+  const presName = String(fd.get("presentation") ?? "").trim();
+  let factor = 1, presId: string | null = null;
+  if (presName) {
+    const { data: pr } = await supabase.from("product_presentations").select("id,factor").eq("product_id", v!.product_id).eq("name", presName).maybeSingle();
+    if (!pr) back(`Este producto no tiene la presentación “${presName}”. Elegí otra o cargalo en la unidad de stock.`);
+    factor = Number(pr!.factor); presId = pr!.id as string;
+  }
+  const qtyStock = Math.round(n * factor * 10000) / 10000;
   const { error } = await supabase.from("stock_movements").insert({
     warehouse_id: String(fd.get("warehouse") ?? ""), variant_id: v!.id, movement_type: type,
-    quantity: type === "out" ? -Math.abs(n) : type === "in" ? Math.abs(n) : n,
+    quantity: type === "out" ? -Math.abs(qtyStock) : type === "in" ? Math.abs(qtyStock) : qtyStock,
+    presentation_id: presId, presentation_qty: presId ? n : null,
     movement_date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined,
     notes: String(fd.get("notes") ?? "").trim().slice(0, 500) || null, source_type: "manual",
   });

@@ -1,36 +1,14 @@
-import { Document, Page, Text, View, StyleSheet, renderToBuffer } from "@react-pdf/renderer";
+import { Document, View, renderToBuffer } from "@react-pdf/renderer";
 import { NextResponse } from "next/server";
 import { COMPANY } from "@/shared/config/company";
-import { money, quoteTotals } from "@/modules/quotes/calc";
+import { quoteTotals } from "@/modules/quotes/calc";
 import { getMyPermissions } from "@/shared/lib/permissions";
 import { createClient } from "@/shared/lib/supabase/server";
+import { DocHeader, DocPage, Emision, Field, Grid, PageFoot, PartyBox, TextBox, TotalsBox, cuitFmt, dash, fecha, pctTxt, peso, splitCode, st, type Col } from "@/shared/pdf/alpa-doc";
 
 export const runtime = "nodejs";
 type Row = Record<string, string | number | null>;
 
-const s = StyleSheet.create({
-  page: { padding: 28, fontSize: 8.5, fontFamily: "Helvetica", color: "#111" },
-  head: { flexDirection: "row", borderBottom: "1pt solid #111", paddingBottom: 8 },
-  co: { flex: 1 }, coName: { fontSize: 14, fontFamily: "Helvetica-Bold" },
-  x: { width: 36, height: 36, border: "1pt solid #111", alignItems: "center", justifyContent: "center", marginHorizontal: 12 },
-  xl: { fontSize: 20, fontFamily: "Helvetica-Bold" },
-  doc: { flex: 1, alignItems: "flex-end" }, docT: { fontSize: 14, fontFamily: "Helvetica-Bold" },
-  box: { border: "1pt solid #999", padding: 6, marginTop: 8 },
-  row: { flexDirection: "row", marginBottom: 2 }, k: { width: 70, fontFamily: "Helvetica-Bold" },
-  th: { flexDirection: "row", backgroundColor: "#00638E", color: "#fff", paddingVertical: 4, marginTop: 10, fontFamily: "Helvetica-Bold" },
-  tr: { flexDirection: "row", paddingVertical: 3, borderBottom: "0.5pt solid #ccc" },
-  c1: { width: 52, paddingHorizontal: 3 }, c2: { flex: 1, paddingHorizontal: 3 }, c3: { width: 34, textAlign: "right", paddingHorizontal: 3 },
-  c4: { width: 62, textAlign: "right", paddingHorizontal: 3 }, c5: { width: 36, textAlign: "right", paddingHorizontal: 3 },
-  c6: { width: 62, textAlign: "right", paddingHorizontal: 3 }, c7: { width: 34, textAlign: "right", paddingHorizontal: 3 }, c8: { width: 66, textAlign: "right", paddingHorizontal: 3 },
-  tot: { marginTop: 10, alignSelf: "flex-end", width: 220 }, totRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 2 },
-  totFinal: { flexDirection: "row", justifyContent: "space-between", borderTop: "1pt solid #111", paddingTop: 3, marginTop: 3, fontFamily: "Helvetica-Bold", fontSize: 10 },
-  h: { fontFamily: "Helvetica-Bold", marginTop: 10, marginBottom: 2 },
-  pg: { position: "absolute", bottom: 14, right: 28, fontSize: 8, color: "#555" },
-});
-const d = (v: unknown) => (typeof v === "string" && v ? v.split("-").reverse().join("/") : "");
-const m = (n: unknown) => `$ ${money(Number(n ?? 0))}`;
-const pct = (n: unknown) => `${Number(n).toLocaleString("es-AR")}%`;
-const cuit = (c: unknown) => { const x = String(c ?? ""); return x.length === 11 ? `${x.slice(0, 2)}-${x.slice(2, 10)}-${x.slice(10)}` : x; };
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -52,44 +30,36 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const t = quoteTotals(ls.map((l) => ({ quantity: Number(l.quantity), unitPrice: Number(l.unit_price), discountPct: Number(l.discount_pct), vatRate: Number(l.vat_rate) })));
   const num = String(r.number).padStart(8, "0");
 
+  const COLS: Col[] = [
+    { key: "code", head: "Código", w: 55, left: true }, { key: "desc", head: "Descripción", w: 325, left: true }, { key: "qty", head: "Cant.", w: 41, align: "right" },
+    { key: "price", head: "Precio Unit.", w: 84, align: "right" }, { key: "bonif", head: "% Bonif.", w: 69, align: "right" }, { key: "sub", head: "Subtotal", w: 82, align: "right" },
+    { key: "iva", head: "Alicuota\nIVA", w: 53, align: "right" }, { key: "subiva", head: "Subtotal c/IVA", w: 82, align: "right" }];
+  const rows = ls.map((l) => {
+    const net = Number(l.quantity) * Number(l.unit_price) * (1 - Number(l.discount_pct) / 100);
+    return { code: splitCode(l.code_text), desc: String(l.description), qty: Number(l.quantity).toLocaleString("es-AR"), price: peso(l.unit_price), bonif: pctTxt(Number(l.discount_pct)),
+      sub: peso(net), iva: pctTxt(Number(l.vat_rate)), subiva: peso(net * (1 + Number(l.vat_rate) / 100)) };
+  });
+  const untaxed = t.byVat.find(([rate]) => rate === 0)?.[1].base ?? 0;
+  const dom = `${dash(r.address_text)} - ${[r.locality_text, r.province_text].filter(Boolean).join(" - ") || "-"}`;
+  const tot = [...(untaxed > 0 ? [{ label: "Importe Neto No Gravado", value: peso(untaxed) }] : []), { label: "Importe Neto Gravado", value: peso(t.net - untaxed) },
+    ...t.byVat.filter(([rate]) => rate > 0).map(([rate, v]) => ({ label: `IVA ${String(rate).replace(".", ",")}%`, value: peso(v.vat) })), { label: "Total Presupuesto", value: peso(t.total), bold: true }];
+
   const pdf = (
     <Document title={`Presupuesto ${num}`} author={COMPANY.name}>
-      <Page size="A4" style={s.page}>
-        <View style={s.head}>
-          <View style={s.co}><Text style={s.coName}>{COMPANY.name}</Text><Text>{COMPANY.address}</Text><Text>Tel: {COMPANY.phone}</Text><Text>{COMPANY.email}</Text></View>
-          <View style={s.x}><Text style={s.xl}>X</Text></View>
-          <View style={s.doc}><Text style={s.docT}>PRESUPUESTO {num}</Text><Text>Fecha de Emisión: {d(r.issue_date)}</Text><Text>Fecha de Vto.: {d(r.valid_until)}</Text></View>
+      <DocPage>
+        <View style={st.body}>
+          <DocHeader title={`PRESUPUESTO ${num}`} lines={<Emision value={fecha(r.issue_date)} />} vtoLabel="Fecha de Vto. del Presupuesto:" vtoValue={fecha(r.valid_until)} />
+          <PartyBox
+            left={<><Field label="Cliente:" w={50} value={dash(r.customer_name)} /><Field label="Nombre:" w={50} value="-" /><Field label="Apellido:" w={50} value="-" /><Field label="Teléfono:" w={50} value={dash(r.phone_text)} /><Field label="Domicilio:" w={50} value={dom} /></>}
+            right={<><Field label="CUIT:" value={dash(cuitFmt(r.customer_tax_id_text))} /><Field label="Condición IVA:" value={dash(vatCond)} /><Field label="Categoría:" w={70} value={dash(r.category_text)} /><Field label="Vendedor:" w={70} value={dash(r.salesperson_text)} /></>} />
+          <Grid cols={COLS} rows={rows} />
         </View>
-        <View style={s.box}>
-          {([["Cliente", r.customer_name], ["CUIT", cuit(r.customer_tax_id_text)], ["Cond. IVA", vatCond], ["Categoría", r.category_text], ["Vendedor", r.salesperson_text],
-            ["Domicilio", [r.address_text, r.locality_text, r.province_text].filter(Boolean).join(", ")], ["Teléfono", r.phone_text]] as const)
-            .filter(([, v]) => v).map(([k, v]) => <View key={k} style={s.row}><Text style={s.k}>{k}:</Text><Text>{String(v)}</Text></View>)}
-        </View>
-        <View style={s.th} fixed>
-          <Text style={s.c1}>Código</Text><Text style={s.c2}>Descripción</Text><Text style={s.c3}>Cant.</Text><Text style={s.c4}>Precio Unit.</Text>
-          <Text style={s.c5}>% Bonif.</Text><Text style={s.c6}>Subtotal</Text><Text style={s.c7}>IVA</Text><Text style={s.c8}>Subt. c/IVA</Text>
-        </View>
-        {ls.map((l) => {
-          const net = Number(l.quantity) * Number(l.unit_price) * (1 - Number(l.discount_pct) / 100);
-          return (
-            <View key={String(l.line_no)} style={s.tr} wrap={false}>
-              <Text style={s.c1}>{String(l.code_text ?? "")}</Text><Text style={s.c2}>{String(l.description)}</Text>
-              <Text style={s.c3}>{Number(l.quantity).toLocaleString("es-AR")}</Text><Text style={s.c4}>{m(l.unit_price)}</Text>
-              <Text style={s.c5}>{pct(l.discount_pct)}</Text><Text style={s.c6}>{m(net)}</Text><Text style={s.c7}>{pct(l.vat_rate)}</Text>
-              <Text style={s.c8}>{m(net * (1 + Number(l.vat_rate) / 100))}</Text>
-            </View>
-          );
-        })}
-        <View style={s.tot} wrap={false}>
-          <View style={s.totRow}><Text>Importe Neto Gravado</Text><Text>{m(t.net)}</Text></View>
-          {t.byVat.filter(([rate]) => rate > 0).map(([rate, v]) => <View key={rate} style={s.totRow}><Text>IVA {String(rate).replace(".", ",")}%</Text><Text>{m(v.vat)}</Text></View>)}
-          <View style={s.totFinal}><Text>Total Presupuesto</Text><Text>{m(t.total)}</Text></View>
-        </View>
-        {r.customer_note ? <View wrap={false}><Text style={s.h}>Observaciones</Text><Text>{String(r.customer_note)}</Text></View> : null}
-        {r.payment_terms_text ? <View wrap={false}><Text style={s.h}>Formas de Pago</Text><Text>{String(r.payment_terms_text)}</Text></View> : null}
-        {r.shipping_terms_text ? <View wrap={false}><Text style={s.h}>Métodos de Envíos</Text><Text>{String(r.shipping_terms_text)}</Text></View> : null}
-        <Text style={s.pg} fixed render={({ pageNumber, totalPages }) => `Pág ${pageNumber}/${totalPages}`} />
-      </Page>
+        <TotalsBox rows={tot} />
+        {r.customer_note ? <TextBox label="Observaciones" text={String(r.customer_note)} /> : null}
+        {r.payment_terms_text ? <TextBox label="Formas de Pago" text={String(r.payment_terms_text)} /> : null}
+        {r.shipping_terms_text ? <TextBox label="Métodos de Envíos" text={String(r.shipping_terms_text)} /> : null}
+        <PageFoot />
+      </DocPage>
     </Document>
   );
   const buf = await renderToBuffer(pdf);

@@ -4,6 +4,7 @@ import { updatePurchaseAction } from "@/modules/purchases/actions";
 import { getMyPermissions } from "@/shared/lib/permissions";
 import { createClient } from "@/shared/lib/supabase/server";
 import { PurchaseLinesField } from "@/shared/ui/purchase-lines";
+import { PurchaseChargesField, type Charge, type ChargeConcept } from "@/shared/ui/purchase-charges";
 import { AmountRows } from "@/shared/ui/amount-rows";
 import { FileUpload } from "./file-upload";
 import { Area, Card, Check, Confirm, EditForm, Field, Pick } from "@/shared/ui/edit-form";
@@ -11,7 +12,7 @@ import { Area, Card, Check, Confirm, EditForm, Field, Pick } from "@/shared/ui/e
 const KIND: Record<string, string> = { invoice: "Factura", credit_note: "Nota de crédito", debit_note: "Nota de débito", internal: "Comprobante interno" };
 const CONCEPTS: { key: string; label: string }[] = [{ key: "net_taxed", label: "Neto gravado" }, { key: "net_untaxed", label: "Neto no gravado" }, { key: "net_exempt", label: "Neto exento" },
   { key: "vat_21", label: "IVA 21 %" }, { key: "vat_10_5", label: "IVA 10,5 %" }, { key: "vat_27", label: "IVA 27 %" }, { key: "vat_5", label: "IVA 5 %" }, { key: "vat_2_5", label: "IVA 2,5 %" },
-  { key: "perc_vat", label: "Percepción IVA" }, { key: "perc_iibb", label: "Percepción IIBB" }, { key: "other_taxes", label: "Otros impuestos" }, { key: "discount", label: "Descuento" }];
+  { key: "discount", label: "Descuento" }];
 const fmt = (n: unknown) => Number(n ?? 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
 
 export default async function CompraFicha({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ archivo?: string }> }) {
@@ -22,14 +23,21 @@ export default async function CompraFicha({ params, searchParams }: { params: Pr
   if (!perms.has("purchases.read")) notFound();
   const canEdit = perms.has("purchases.update");
   const supabase = await createClient();
-  const [{ data: d }, { data: cats }, { data: pl }, { data: fileRow }] = await Promise.all([
+  const [{ data: d }, { data: cats }, { data: pl }, { data: fileRow }, { data: cc }, { data: ch }] = await Promise.all([
     supabase.from("v_purchase_document_list").select("*").eq("id", id).maybeSingle(),
     supabase.from("party_categories").select("id,name").order("name"),
     supabase.from("purchase_document_lines").select("id,variant_id,description,quantity,unit_cost,vat_rate,product_variants(code)").eq("document_id", id).is("deleted_at", null).order("line_no"),
     supabase.from("purchase_documents").select("file_name,file_path").eq("id", id).maybeSingle(),
+    supabase.from("purchase_charge_concepts").select("code,kind,label").eq("is_active", true).order("kind").order("sort_order"),
+    supabase.from("purchase_document_charges").select("concept,amount").eq("document_id", id).is("deleted_at", null).order("line_no"),
   ]);
   if (!d) notFound();
-  const sum = ["net_untaxed", "net_exempt", "net_taxed", "vat_2_5", "vat_5", "vat_10_5", "vat_21", "vat_27", "perc_vat", "perc_iibb", "other_taxes"].reduce((a, k) => a + Number(d[k] ?? 0), 0);
+  const sum = ["net_untaxed", "net_exempt", "net_taxed", "vat_2_5", "vat_5", "vat_10_5", "vat_21", "vat_27", "perc_vat", "perc_iibb", "other_taxes", "interest"].reduce((a, k) => a + Number(d[k] ?? 0), 0);
+  // Comprobantes importados: tienen los importes sin detalle, se muestran como un concepto genérico hasta que se elija el correcto
+  const initialCharges: Charge[] = (ch ?? []).length
+    ? (ch ?? []).map((c, i) => ({ key: i + 1, concept: c.concept as string, amount: fmt(c.amount) }))
+    : ([["perc_iva", d.perc_vat], ["iibb_sin_detalle", d.perc_iibb], ["imp_sin_detalle", d.other_taxes], ["intereses", d.interest]] as [string, unknown][])
+        .filter(([, a]) => Number(a ?? 0) > 0).map(([concept, a], i) => ({ key: i + 1, concept, amount: fmt(a) }));
   const inconsistent = Math.abs(sum - Number(d.total)) > 0.02;
 
   return (
@@ -88,6 +96,10 @@ export default async function CompraFicha({ params, searchParams }: { params: Pr
             <Field name="subtotal" label="Subtotal" value={fmt(d.subtotal)} />
             <Field name="total" label="Total" value={fmt(d.total)} />
             <AmountRows concepts={CONCEPTS} initial={CONCEPTS.filter((c) => Number(d[c.key] ?? 0) !== 0).map((c) => ({ key: c.key, amount: fmt(d[c.key]) }))} />
+            <div className="space-y-2 sm:col-span-2">
+              <h3 className="text-sm font-medium">Percepciones, impuestos e intereses</h3>
+              <PurchaseChargesField concepts={(cc ?? []) as ChargeConcept[]} initial={initialCharges} />
+            </div>
             <Confirm name="confirm_amounts" label="Confirmo que quiero cambiar los importes de este comprobante. El cambio queda registrado en la auditoría." />
           </Card>
         </fieldset>

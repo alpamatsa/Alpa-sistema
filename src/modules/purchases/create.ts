@@ -26,6 +26,9 @@ const doc = z.object({
   exchange_rate_source: z.string().trim().max(60),
   category_id: z.string().uuid().or(z.literal("")),
   payment_method_text: z.string().trim().max(100), internal_note: z.string().trim().max(2000),
+  discount_mode: z.enum(["amount", "percent"]),
+  discount_value: z.string().trim().refine((v) => v === "" || (Number.isFinite(Number(v.replace(",", "."))) && Number(v.replace(",", ".")) >= 0), "El descuento tiene que ser un número mayor o igual a cero."),
+  charges: z.array(z.object({ concept: z.string().min(1).max(60), amount: z.number().positive("Cada percepción, impuesto o interés necesita un importe mayor a cero.") })).max(60),
   lines: z.array(line).min(1, "Agregá al menos un producto.").max(200),
 });
 
@@ -37,7 +40,7 @@ export async function createPurchaseAction(_prev: PurchaseState, fd: FormData): 
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("create_purchase", { p: { ...d, exchange_rate: d.exchange_rate.replace(",", ".") } });
+  const { data, error } = await supabase.rpc("create_purchase", { p: { ...d, exchange_rate: d.exchange_rate.replace(",", "."), discount_value: d.discount_value.replace(",", ".") } });
   if (error) return { error: error.message };
   const id = (data as { id: string }).id;
   const file = fd.get("file");

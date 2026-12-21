@@ -21,6 +21,24 @@ export default async function ObrasPage({ searchParams }: { searchParams: Promis
     supabase.from("projects").select("id,title,stage_id,position,due_at,address,assignees,last_activity_at,project_label_links(project_labels(name,color))").eq("board_id", board.id).is("deleted_at", null).limit(2000),
   ]);
   let list = (rows ?? []) as unknown as Row[];
+  // Resumen del tablero: se cuenta cuántas tarjetas hay en cada grupo de etapas (antes de filtrar).
+  const stageName = new Map((st ?? []).map((s) => [s.id as string, s.name as string]));
+  const count = (names: string[]) => list.filter((r) => names.includes(stageName.get(r.stage_id) ?? "")).length;
+  const GROUPS: Record<string, { label: string; hint: string; stages: string[] }[]> = {
+    colocaciones: [
+      { label: "Obras en curso", hint: "Colocación en curso", stages: ["Colocación en curso"] },
+      { label: "Obras por hacer", hint: "Vendidas, aún sin empezar", stages: ["Venta concretada", "Documentación", "Producción taller", "Coordinar colocación", "Colocación coordinada"] },
+      { label: "Visitas y presupuestos", hint: "En seguimiento, sin venta", stages: ["Coordinar visita", "Visita concretada"] },
+      { label: "Postventa", hint: "Arreglos pendientes", stages: ["Postventa / arreglo"] },
+      { label: "Terminadas", hint: "Colocadas y finalizadas", stages: ["Coordinar producción fotos", "Producción en curso", "Finalizado"] },
+    ],
+    envios: [
+      { label: "Envíos por coordinar", hint: "Vendidos, sin fecha", stages: ["Venta concretada", "Coordinar envío"] },
+      { label: "Envíos coordinados", hint: "Con fecha, por salir", stages: ["Envío coordinado"] },
+      { label: "Entregados", hint: "Finalizados", stages: ["Finalizado"] },
+    ],
+  };
+  const summary = (GROUPS[board.code as string] ?? []).map((g) => ({ ...g, n: count(g.stages) }));
   const people = [...new Set(list.flatMap((r) => r.assignees))].sort((a, b) => a.localeCompare(b, "es"));
   if (q) list = list.filter((r) => `${r.title} ${r.address ?? ""}`.toLowerCase().includes(q.toLowerCase()));
   if (etq) list = list.filter((r) => r.project_label_links.some((l) => l.project_labels?.name === etq));
@@ -52,6 +70,17 @@ export default async function ObrasPage({ searchParams }: { searchParams: Promis
         <Link href={`/obras/vista/calendario?tablero=${board.code}`} className="btn-ghost">Calendario</Link>
         {perms.has("projects.create") && <Link href={`/obras/vista/nueva?tablero=${board.code}`} className="btn-primary">Nueva obra</Link>}
       </div>
+
+      {summary.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {summary.map((g) => (
+            <div key={g.label} className="glass rounded-2xl px-4 py-3.5" title={g.stages.join(" · ")}>
+              <div className="text-xs text-muted">{g.label}</div>
+              <div className="mt-1 text-2xl font-semibold tabular-nums text-brand-fg">{g.n}</div>
+              <div className="mt-0.5 text-xs text-muted">{g.hint}</div>
+            </div>))}
+        </div>
+      )}
 
       <nav aria-label="Tableros" className="flex flex-wrap gap-1.5">
         {(boards ?? []).map((b) => <Link key={b.id} href={`/obras?tablero=${b.code}`} aria-current={b.id === board.id ? "page" : undefined} className={b.id === board.id ? "btn-primary !px-3 !py-1.5 text-sm" : "btn-ghost !px-3 !py-1.5 text-sm"}>{b.name}</Link>)}

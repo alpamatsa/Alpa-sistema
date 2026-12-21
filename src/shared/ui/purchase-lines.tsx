@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { VAT_RATES, lineNet, money, quoteTotals } from "@/modules/quotes/calc";
 import { ComboBox } from "@/shared/ui/combo-box";
 
-type Product = { variant_id: string; code: string; name: string; status: string; vat_purchase_rate?: number | null; vat_sale_rate: number | null };
+type Product = { variant_id: string; code: string; name: string; status: string; vat_purchase_rate?: number | null; vat_sale_rate: number | null; sale_price?: number | null };
 export type PLine = { key: number; variantId: string | null; code: string; description: string; quantity: string; unitCost: string; discountPct: string; vatRate: number };
 export const blankLine = (key: number): PLine => ({ key, variantId: null, code: "", description: "", quantity: "1", unitCost: "", discountPct: "0", vatRate: 21 });
 const num = (s: string) => { const t = s.trim(); const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t); return Number.isFinite(n) ? n : 0; };
@@ -29,7 +29,7 @@ export function PurchaseLines({ lines, onChange, noVat, sale, lineDiscount, hide
           <label className={lbl}>{i === 0 ? "Producto o descripción" : <span className="sr-only">Producto o descripción</span>}
             <ComboBox<Product> endpoint="/api/buscar/productos" value={l.description} placeholder="Buscar producto o escribir una descripción…"
               onText={(v) => onChange(lines.map((x) => (x.key === l.key ? { ...x, description: v, variantId: null, code: "" } : x)))}
-              onPick={(p) => upd(l.key, { variantId: p.variant_id, code: p.code, description: p.name,
+              onPick={(p) => upd(l.key, { variantId: p.variant_id, code: p.code, description: p.name, ...(sale && p.sale_price != null ? { unitCost: String(p.sale_price).replace(".", ",") } : {}),
                 vatRate: (VAT_RATES as readonly number[]).includes(Number(sale ? p.vat_sale_rate : (p.vat_purchase_rate ?? p.vat_sale_rate))) ? Number(sale ? p.vat_sale_rate : (p.vat_purchase_rate ?? p.vat_sale_rate)) : l.vatRate })}
               render={(p) => <><span className="font-mono text-xs text-muted">{p.code}</span> <span className="font-medium">{p.name}</span>{p.status === "review" && <span className="chip ml-2">por revisar</span>}</>} />
             {l.code && <span className="font-mono text-xs font-normal text-muted">{l.code}</span>}

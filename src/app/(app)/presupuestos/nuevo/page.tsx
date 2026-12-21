@@ -26,7 +26,7 @@ export default async function NuevoPresupuestoPage() {
     <div className="space-y-5">
       <header className="space-y-1">
         <h1 className="text-[1.75rem] font-semibold leading-tight tracking-tight">Nuevo presupuesto</h1>
-        <p className="max-w-3xl text-sm text-muted">Elegí el cliente, agregá los productos y guardá. Después podés descargar el PDF. Los precios se cargan a mano: las listas de precios todavía no están en el sistema.</p>
+        <p className="max-w-3xl text-sm text-muted">Elegí el cliente, agregá los productos y guardá. Después podés descargar el PDF. Al elegir un producto se completa el precio de venta sin IVA de la lista general; podés cambiarlo. Si un producto no tiene precio cargado, queda vacío para completarlo a mano.</p>
       </header>
       <QuoteForm categories={categories} defaults={{
         issueDate: iso(today), validUntil: iso(until), category: QUOTE_DEFAULTS.category,

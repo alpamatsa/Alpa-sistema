@@ -1,12 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { login, type LoginState } from "@/modules/auth/actions";
 
 export default function LoginPage() {
   const [state, action, pending] = useActionState<LoginState, FormData>(login, { error: null });
   const [show, setShow] = useState(false);
+
+  // Los enlaces de invitación o de recuperar contraseña llegan acá con la sesión en el "#" de la dirección: se derivan a elegir la contraseña.
+  useEffect(() => {
+    const h = window.location.hash;
+    if (/access_token=|type=(invite|recovery|signup)/.test(h)) window.location.replace(`/nueva-clave${h}`);
+  }, []);
 
   return (
     <main className="grid min-h-dvh lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">

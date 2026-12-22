@@ -6,8 +6,9 @@ import { VAT_RATES, lineNet, money, quoteTotals } from "@/modules/quotes/calc";
 import { ComboBox } from "@/shared/ui/combo-box";
 
 type Customer = { party_id: string; name: string; customer_code: string | null; cuit: string | null; street: string | null; locality: string | null; province: string | null };
-type Product = { variant_id: string; code: string; name: string; status: string; kind: string; vat_sale_rate: number | null; sale_unit: string | null; supplier_name: string | null; sale_price?: number | null };
-type Line = { key: number; variantId: string | null; code: string; description: string; quantity: string; unitPrice: string; discountPct: string; vatRate: number };
+import type { ColorOpt } from "@/shared/ui/purchase-lines";
+type Product = { colors?: ColorOpt[]; variant_id: string; code: string; name: string; status: string; kind: string; vat_sale_rate: number | null; sale_unit: string | null; supplier_name: string | null; sale_price?: number | null };
+type Line = { colors?: ColorOpt[]; key: number; variantId: string | null; code: string; description: string; quantity: string; unitPrice: string; discountPct: string; vatRate: number };
 type Defaults = { issueDate: string; validUntil: string; category: string; paymentTerms: string; shippingTerms: string };
 
 const num = (s: string) => { const n = Number(s.replace(",", ".")); return Number.isFinite(n) ? n : 0; };
@@ -94,10 +95,15 @@ export function QuoteForm({ defaults, categories, initial, saveAction, cancelHre
               <div key={l.key} className="grid items-end gap-2 rounded-xl border border-line p-3 lg:grid-cols-[minmax(0,1fr)_5.5rem_8rem_5.5rem_5.5rem_8rem_2.5rem]">
                 <label className={lbl}>{i === 0 ? "Producto o descripción" : <span className="sr-only">Producto o descripción</span>}
                   <ComboBox<Product> endpoint="/api/buscar/productos" value={l.description} placeholder="Buscar producto o escribir una descripción…"
-                    onText={(v) => upd(l.key, { description: v, variantId: null, code: "" })}
-                    onPick={(p) => upd(l.key, { variantId: p.variant_id, code: p.code, description: p.name, ...(p.sale_price != null ? { unitPrice: String(p.sale_price).replace(".", ",") } : {}), vatRate: p.vat_sale_rate !== null && (VAT_RATES as readonly number[]).includes(Number(p.vat_sale_rate)) ? Number(p.vat_sale_rate) : l.vatRate })}
-                    render={(p) => <><span className="font-mono text-xs text-muted">{p.code}</span> <span className="font-medium">{p.name}</span>{p.status === "review" && <span className="chip ml-2">por revisar</span>}</>} />
+                    onText={(v) => upd(l.key, { description: v, variantId: null, code: "", colors: undefined })}
+                    onPick={(p) => upd(l.key, { colors: p.colors, variantId: p.variant_id, code: p.code, description: p.name, ...(p.sale_price != null ? { unitPrice: String(p.sale_price).replace(".", ",") } : {}), vatRate: p.vat_sale_rate !== null && (VAT_RATES as readonly number[]).includes(Number(p.vat_sale_rate)) ? Number(p.vat_sale_rate) : l.vatRate })}
+                    render={(p) => <><span className="font-mono text-xs text-muted">{p.code}</span> <span className="font-medium">{p.name}</span>{p.colors && <span className="chip ml-2">{p.colors.length} colores</span>}{p.status === "review" && <span className="chip ml-2">por revisar</span>}</>} />
                   {l.code && <span className="font-mono text-xs font-normal text-muted">{l.code}</span>}
+                  {l.colors && (
+                    <select aria-label="Color" value={l.variantId ?? ""} className="field mt-1 w-full font-normal"
+                      onChange={(e) => { const c = l.colors!.find((x) => x.variant_id === e.target.value); if (c) upd(l.key, { variantId: c.variant_id, code: c.code, description: c.name, ...(c.sale_price != null ? { unitPrice: String(c.sale_price).replace(".", ",") } : {}) }); }}>
+                      {l.colors.map((c) => <option key={c.variant_id} value={c.variant_id}>{c.color ?? "Estándar"} · {c.code}</option>)}
+                    </select>)}
                 </label>
                 <label className={lbl}>{i === 0 ? "Cantidad" : <span className="sr-only">Cantidad</span>}<input inputMode="decimal" value={l.quantity} onChange={(e) => upd(l.key, { quantity: e.target.value })} className="field w-full text-right font-normal" /></label>
                 <label className={lbl}>{i === 0 ? "Precio unitario" : <span className="sr-only">Precio unitario</span>}<input inputMode="decimal" value={l.unitPrice} placeholder="0,00" onChange={(e) => upd(l.key, { unitPrice: e.target.value })} className="field w-full text-right font-normal" /></label>

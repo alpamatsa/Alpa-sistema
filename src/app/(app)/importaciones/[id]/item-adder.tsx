@@ -16,7 +16,7 @@ export function ItemAdder({ shipmentId, currency }: { shipmentId: string; curren
       <input type="hidden" name="code_text" value={variant?.code ?? ""} />
       <input type="hidden" name="description" value={text} />
       <label className={lbl}>Producto o descripción
-        <ComboBox<Product> endpoint="/api/buscar/productos" value={text} placeholder="Buscar producto o escribir una descripción…"
+        <ComboBox<Product> endpoint="/api/buscar/productos?flat=1" value={text} placeholder="Buscar producto o escribir una descripción…"
           onText={(v) => { setText(v); setVariant(null); }} onPick={(p) => { setText(p.name); setVariant({ id: p.variant_id, code: p.code }); }}
           render={(p) => <><span className="font-mono text-xs text-muted">{p.code}</span> <span className="font-medium">{p.name}</span></>} />
       </label>

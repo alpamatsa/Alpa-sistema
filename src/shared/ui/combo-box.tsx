@@ -17,7 +17,7 @@ export function ComboBox<T>({ endpoint, value, onText, onPick, render, placehold
     const id = ++seq.current;
     const t = setTimeout(async () => {
       try {
-        const res = await fetch(`${endpoint}?q=${encodeURIComponent(value.trim())}`);
+        const res = await fetch(`${endpoint}${endpoint.includes("?") ? "&" : "?"}q=${encodeURIComponent(value.trim())}`);
         if (res.ok && id === seq.current) setItems((await res.json()) as T[]);
       } catch { /* sin conexion: no se muestran sugerencias */ }
     }, 250);
